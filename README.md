@@ -54,6 +54,13 @@ The main config is [`configs/p3_config.yaml`](/Volumes/Crucial%20X9/projects/p3_
 - `forecast.horizon_days`, `forecast.lookback_days`, `forecast.n_pcs`
 - `evaluation.var_swap_tenor_days`
 
+## Wave 2 Extensions
+
+- `garch.py`: Gaussian `GARCH(1,1)` maximum-likelihood fit plus next-step conditional-variance forecasting, with an EGARCH leverage baseline helper.
+- `rbergomi.py`: rough Bergomi simulation, Monte Carlo pricing, variance-swap valuation, and single-smile calibration utilities.
+- `realized_vol.py`: realized variance, bipower variation, jump diagnostics, and HAR-RV forecasting helpers for daily variance signals.
+- `rough_vol_pipeline.py`: end-to-end Wave 2 comparison pipeline that lines up HAR-RV, GARCH(1,1), and rough Bergomi next-day variance forecasts.
+
 ## Output Contract
 
 Each run writes deterministic artifacts under `results/<run_name>/`:
