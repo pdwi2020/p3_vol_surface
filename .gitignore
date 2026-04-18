@@ -1,0 +1,13 @@
+data/*
+!data/fixtures/
+!data/fixtures/**
+.venv/
+__pycache__/
+*.pyc
+.coverage
+*.egg-info/
+.DS_Store
+._*
+results/
+.ipynb_checkpoints/
+.pytest_cache/

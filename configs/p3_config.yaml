@@ -1,0 +1,53 @@
+run_name: default_fixture_mvp
+data_mode: fixture_history
+
+paths:
+  cache_dir: /Volumes/Crucial X9/data/market_data/p3
+  results_dir: results
+  fixture_dir: data/fixtures
+  alpha_trace_dir: docs/alpha_engine_trace
+
+market:
+  underlier: SPY
+  risk_free_rate: 0.0
+  dividend_yield: 0.0
+  live_history_period: 6mo
+  max_snapshot_expiries: 6
+
+grid:
+  tenors_days: [21, 42, 63, 84]
+  log_moneyness: [-0.25, -0.18, -0.12, -0.06, 0.0, 0.06, 0.12, 0.18, 0.25]
+
+calibration:
+  calibration_method: svi
+  phi_form: power_law
+  ssvi_init_params:
+    rho: -0.4
+    eta: 0.8
+    gamma: 0.25
+    lambda: 1.0
+  min_quotes_per_smile: 7
+  optimizer: SLSQP
+  maxiter: 200
+  bounds:
+    a: [0.0001, 0.25]
+    b: [0.001, 2.0]
+    rho: [-0.999, 0.999]
+    m: [-1.0, 1.0]
+    sigma: [0.01, 1.0]
+
+forecast:
+  horizon_days: 1
+  lookback_days: 20
+  n_pcs: 3
+  train_fraction: 0.7
+  mlp_hidden_layer_sizes: [24, 12]
+  mlp_max_iter: 1200
+
+evaluation:
+  var_swap_tenor_days: 21
+
+simulation:
+  seed: 42
+  synthetic_n_dates: 80
+  synthetic_start_date: 2024-01-02
