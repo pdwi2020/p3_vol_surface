@@ -134,3 +134,22 @@ These limitations are acceptable for the first milestone because none of them fo
 The clean next step is not adding more complexity on free data. The clean next step is replacing the loader layer with institutional `SPX` history and adding proper rate/dividend inputs. Once that is done, the same pipeline can be re-run with tighter calibration thresholds, richer forecast features such as realized-vol and VIX-term-structure inputs, and a more faithful variance replication design.
 
 That is exactly what the current repo was meant to enable: a first implementation that is honest, runnable, and structurally correct enough to survive the eventual data upgrade.
+
+## Section: HAR-RV vs GARCH(1,1) Realized-Vol Horserace
+
+The implied-vol forecasting story in this project is still gated by calendar accrual: the daily-snapshot cron needs to build out at least roughly 30 trading days before the multi-date PCA layer becomes a fair out-of-sample forecasting exercise. The realized-vol horserace is useful precisely because it does not depend on that accrual. It runs today on the existing SPY daily spot history already in the repo and demonstrates the same research pattern the implied-vol work will use later: two economically standard models, a walk-forward backtest, and comparison under loss functions that are defensible for noisy volatility targets.
+
+The setup is intentionally simple and reproducible. Using the SPY spot file now on disk, the sample is 125 trading days from October 10, 2025 through April 10, 2026. Daily log returns generate a realized-variance proxy via squared daily returns annualized by 252. The walk-forward loop uses `initial_window=60` and horizons `(1, 5, 22)`. HAR-RV follows Corsi (2009): lagged daily, weekly, and monthly realized-vol averages enter an OLS regression, with the target defined as the future average realized variance over the forecast horizon. GARCH(1,1) follows Bollerslev (1986): returns feed the existing `GARCH11` estimator and the fitted variance is iterated forward using the closed-form recursion, then averaged over the same horizon window.
+
+Two loss functions are reported. MSE is the standard squared-error benchmark. QLIKE follows Patton (2011) and is the more relevant ranking metric here because the realized-vol target is only a proxy. QLIKE is robust to comparison under noisy volatility proxies and penalizes underprediction more sharply, which is desirable in a risk-management setting where missing a volatility pickup is usually worse than slightly overestimating it.
+
+| Horizon | Model | MSE | QLIKE | n_obs |
+| --- | --- | ---: | ---: | ---: |
+| 1 | HAR | 1.6230e-03 | -3.5361 | 64 |
+| 1 | GARCH | 1.5487e-03 | -3.5690 | 64 |
+| 5 | HAR | 3.4571e-04 | -3.5546 | 60 |
+| 5 | GARCH | 3.2469e-04 | -3.5503 | 60 |
+| 22 | HAR | 1.4910e-04 | -3.6378 | 43 |
+| 22 | GARCH | 1.2348e-04 | -3.6856 | 43 |
+
+The honest interpretation is narrow. With only 125 daily observations, none of these gaps should be oversold; a Diebold-Mariano test would be unlikely to treat the horizon-by-horizon differences as statistically strong at conventional levels. The durable contribution is methodological. The repo now has a clean two-model horserace template that will transfer directly to the implied-vol PCA factor setting once the daily surface history is long enough. It is also important to be explicit about data quality: the target here is a squared-daily-return proxy, which is noisier than true intraday realized variance. P3 already has an intraday-RV path in `realized_variance`, but there is no intraday dataset in the repo yet. That is a data limitation, not a weakness in the evaluation design.
