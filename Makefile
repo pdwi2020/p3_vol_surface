@@ -24,3 +24,8 @@ notebook:
 
 clean:
 	rm -rf __pycache__ .pytest_cache .coverage
+
+.PHONY: snapshot-today
+
+snapshot-today:
+	"$(PYTHON)" scripts/daily_spy_snapshot.py --config "$(CONFIG)"
