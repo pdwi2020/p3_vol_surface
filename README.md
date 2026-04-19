@@ -61,6 +61,20 @@ The main config is [`configs/p3_config.yaml`](/Volumes/Crucial%20X9/projects/p3_
 - `realized_vol.py`: realized variance, bipower variation, jump diagnostics, and HAR-RV forecasting helpers for daily variance signals.
 - `rough_vol_pipeline.py`: end-to-end Wave 2 comparison pipeline that lines up HAR-RV, GARCH(1,1), and rough Bergomi next-day variance forecasts.
 
+## Week 8 Forecast Horserace
+
+`src/p3/forecast_horserace.py` runs HAR-RV (Corsi 2009) and GARCH(1,1) (Bollerslev 1986) head-to-head on 1/5/22-day variance forecasts under MSE and QLIKE (Patton 2011) losses. Run `python scripts/run_forecast_horserace.py --spot-csv <path> --out-dir results/forecast_horserace/`.
+
+Measured on 125 days of SPY spot (2025-10 → 2026-04, daily-RV proxy from squared log returns):
+
+| Horizon | MSE winner | QLIKE winner | n |
+| ---: | --- | --- | ---: |
+| 1d  | GARCH | GARCH | 64 |
+| 5d  | GARCH | HAR (very close) | 60 |
+| 22d | GARCH | GARCH | 43 |
+
+Honest caveat: n=126 is too small to invoke Diebold-Mariano confidently. The implied-vol PCA story (Wave 1 primary) unblocks at ~30 trading days of accrued option snapshots; the daily-snapshot scheduler is installed via macOS LaunchAgent at `~/Library/LaunchAgents/com.p3.daily-snapshot.plist` and fires weekdays 17:05 local. Calendar accrual starts 2026-04-20.
+
 ## Output Contract
 
 Each run writes deterministic artifacts under `results/<run_name>/`:
@@ -88,6 +102,15 @@ The repo uses one normalized option schema across fixture, synthetic, and live s
 In free-data mode the forward is proxied as `F = S * exp((r-q) * ttm)`, with config defaults `r=q=0`. That is acceptable for this MVP, but not for institutional SPX production research.
 
 The current live snapshot smoke run succeeded on April 9, 2026 and wrote cache files under `/Volumes/Crucial X9/data/market_data/p3/spy/`. The retained quote count was sparse after cleaning, which is expected for a single free/public snapshot and is why the research default remains the bundled fixture history.
+
+## Reproducibility
+
+- Python: `3.14.3` (shared env at `/Volumes/Crucial X9/alpha_engine/.venv`)
+- Seed: `seed: 42` in `configs/p3_config.yaml`
+- Data: bundled fixture at `data/fixtures/spy_option_history.csv`; live snapshots accruing under `data/spy_snapshots/`
+- Hardware: CPU-only; runs in <3 min on M2
+- Entry points: `make run` (full pipeline), `make backtest` (alias of run), `make snapshot-today` (one-shot snapshot), `make test`
+- Tests: `make test` — 55 passing, 2 skipped (MPS float64)
 
 ## Limits
 

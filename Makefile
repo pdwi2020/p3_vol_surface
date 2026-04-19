@@ -5,7 +5,7 @@ PYTEST := $(VENV)/bin/pytest
 
 CONFIG ?= /Volumes/Crucial X9/projects/p3_vol_surface/configs/p3_config.yaml
 
-.PHONY: install download run test notebook clean
+.PHONY: install download run backtest test notebook clean
 
 install:
 	"$(PIP)" install -e .[dev]
@@ -15,6 +15,8 @@ download:
 
 run:
 	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)"
+
+backtest: run
 
 test:
 	"$(PYTEST)" tests/ -v --cov=src/p3 --cov-report=term-missing
