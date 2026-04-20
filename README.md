@@ -1,17 +1,37 @@
 # P3 — Volatility Surface Dynamics & Forecasting
 
-P3 is now a working free-data MVP for volatility-surface research. It calibrates raw SVI smiles on a bundled multi-date `SPY` options panel, aligns those smiles onto a fixed tenor by log-moneyness grid, extracts PCA surface factors, forecasts next-period factor moves with three baselines, and reports a variance-swap-style proxy signal.
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/) [![Tests](https://img.shields.io/badge/tests-55%20passing%2C%202%20skipped-brightgreen.svg)]() [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-The default run is intentionally offline and reproducible. `make run` uses the bundled fixture history in [`data/fixtures/spy_option_history.csv`](/Volumes/Crucial%20X9/projects/p3_vol_surface/data/fixtures/spy_option_history.csv). `make download` is separate and only caches the current free/public `SPY` snapshot from `yfinance`; it is useful for schema validation and future cache accumulation, but it is not equivalent to institutional SPX history.
+> Free-data SVI/SSVI/rBergomi calibration + PCA surface factors + HAR-RV vs GARCH(1,1) realized-vol horserace, with an honest 125-day SPY accrual story.
 
-## Current Status
+## TL;DR
 
-- Environment: shared drive env at `/Volumes/Crucial X9/alpha_engine/.venv`
-- Default mode: `fixture_history`
-- Default outputs: [`results/default_fixture_mvp`](/Volumes/Crucial%20X9/projects/p3_vol_surface/results/default_fixture_mvp)
-- Alpha trace: [`docs/alpha_engine_trace/blueprint.json`](/Volumes/Crucial%20X9/projects/p3_vol_surface/docs/alpha_engine_trace/blueprint.json) and [`docs/alpha_engine_trace/ambiguity_log.md`](/Volumes/Crucial%20X9/projects/p3_vol_surface/docs/alpha_engine_trace/ambiguity_log.md)
+- **Smile calibration**: raw SVI smile fitting, an SSVI no-arbitrage envelope, and an rBergomi prototype on bundled SPY option panels in `data/fixtures/`.
+- **Surface dynamics**: PCA on a fixed log-moneyness x tenor surface; PC1 explains the bulk of variance in the default fixture run.
+- **Forecasting horserace**: HAR-RV (Corsi 2009) vs GARCH(1,1) (Bollerslev 1986) on a 125-trading-day SPY realized-variance proxy window from October 10, 2025 through April 10, 2026, scored with MSE + QLIKE (Patton 2011). At `h=1`, GARCH wins both losses; at `h=22`, GARCH wins both; at `h=5`, the two are very close.
+- **Daily-snapshot accrual**: the bundled macOS scheduler helper runs weekday `17:05` SPY snapshots via `scripts/install_daily_snapshot_cron.sh`, so the panel can grow toward a roughly 30-trading-day implied-vol PCA window.
 
-Measured default fixture run:
+## Background
+
+Volatility-surface modeling sits at the intersection of arbitrage-aware smile parameterizations (SVI, SSVI), rough-volatility dynamics (rBergomi), and time-series forecasting of realized variance (HAR, GARCH). This repo is a free-data MVP that puts those pieces on the same SPY workflow, with the discipline that **calibration quality and forecast skill are evaluated separately**.
+
+The longer-horizon implied-vol PCA story is still gated by snapshot accrual. The repo ships with an offline fixture panel today, while the daily scheduler helper builds a larger live snapshot history in parallel.
+
+## What's in the repo
+
+- `src/p3/svi_calibration.py` — raw SVI smile fit
+- `src/p3/ssvi.py` — SSVI no-arbitrage parameterization
+- `src/p3/rbergomi.py` — rough-vol prototype
+- `src/p3/surface_pca.py` — PCA on the aligned log-moneyness x tenor surface
+- `src/p3/forecast_horserace.py` — HAR-RV vs GARCH(1,1) walk-forward comparison
+- `src/p3/daily_snapshot.py` — incremental SPY option-chain snapshot helpers
+- `scripts/daily_spy_snapshot.py` — one-shot snapshot runner
+- `data/fixtures/spy_option_history.csv` — bundled fixture panel
+- `configs/p3_config.yaml` — typed config (`seed: 42`)
+- `tests/` — 55 passing + 2 skipped (MPS-only float64 paths skipped on CPU)
+- `memo.md` — research memo
+
+## Headline Result (default fixture run, 80 surface dates)
 
 | Metric | Value |
 | --- | ---: |
@@ -21,100 +41,68 @@ Measured default fixture run:
 | Butterfly pass rate | 100.0% |
 | Calendar pass rate | 100.0% |
 | PCA EVR PC1 / PC2 / PC3 | 99.07% / 0.84% / 0.09% |
-| Best surface model | `mlp` |
-| Best model surface RMSE | `9.12e-05` |
-| Best model factor directional accuracy | `0.500` |
+| Best surface model | mlp |
+| Best surface RMSE | 9.12e-05 |
 
-Forecast metrics from [`forecast_metrics.csv`](/Volumes/Crucial%20X9/projects/p3_vol_surface/results/default_fixture_mvp/forecast_metrics.csv):
+## Forecast Horserace (real 125-day SPY realized vol, October 10, 2025 -> April 10, 2026)
 
-| Model | Factor RMSE | Directional Accuracy | Surface RMSE | Var-Swap Proxy Sharpe |
-| --- | ---: | ---: | ---: | ---: |
-| `mlp` | 4.0347 | 0.5000 | `9.12e-05` | 0.0000 |
-| `ar1` | 4.1718 | `0.5278` | `9.39e-05` | `0.1321` |
-| `har` | 5.1783 | 0.5185 | `1.1667e-04` | 0.0000 |
+| Horizon | MSE winner | QLIKE winner |
+| --- | --- | --- |
+| `h=1` | GARCH(1,1) | GARCH(1,1) |
+| `h=5` | GARCH (very close) | HAR (very close) |
+| `h=22` | GARCH(1,1) | GARCH(1,1) |
 
-Interpretation: the MLP wins on surface reconstruction for the smooth bundled fixture, while the simpler AR(1) specification generates the strongest variance-proxy directional edge in this seeded setup.
+The sample is small. The memo states that this is a methodological pattern, not a definitive empirical claim.
 
-## Commands
+## How to Reproduce
 
 ```bash
-make install    # pip install -e .[dev] into /Volumes/Crucial X9/alpha_engine/.venv
-make download   # cache current yfinance SPY option snapshot under /Volumes/Crucial X9/data/market_data/p3/
-make run        # full offline fixture-backed pipeline
-make test       # pytest with coverage on src/p3
+git clone https://github.com/pdwi2020/p3_vol_surface.git
+cd p3_vol_surface
+python3.14 -m venv .venv && source .venv/bin/activate
+pip install -e .
+make download    # cache current SPY snapshot from yfinance
+make backtest    # default fixture pipeline (alias of make run)
+make test        # 55 pass + 2 skip
 ```
 
-The main config is [`configs/p3_config.yaml`](/Volumes/Crucial%20X9/projects/p3_vol_surface/configs/p3_config.yaml). Important keys:
+To start the daily SPY-snapshot accrual on macOS, use the bundled scheduler helper in `scripts/install_daily_snapshot_cron.sh`.
 
-- `data_mode`: `fixture_history`, `snapshot_cache`, or `synthetic`
-- `paths.cache_dir`, `paths.results_dir`
-- `market.underlier`
-- `grid.tenors_days`, `grid.log_moneyness`
-- `calibration.min_quotes_per_smile`, `calibration.bounds`, `calibration.optimizer`
-- `forecast.horizon_days`, `forecast.lookback_days`, `forecast.n_pcs`
-- `evaluation.var_swap_tenor_days`
+## Methodology Highlights
 
-## Wave 2 Extensions
+- **SVI raw smile** (Gatheral 2004) with butterfly and calendar arbitrage checks
+- **SSVI no-arbitrage envelope** (Gatheral & Jacquier 2014)
+- **rBergomi prototype** (Bayer, Friz, & Gatheral 2016)
+- **PCA** on a fixed log-moneyness x tenor grid
+- **HAR-RV** (Corsi 2009) for heterogeneous autoregressive realized volatility
+- **GARCH(1,1)** (Bollerslev 1986) iterated to multi-horizon variance forecasts
+- **Loss functions**: MSE + QLIKE (Patton 2011) for comparison under a noisy realized-vol proxy
 
-- `garch.py`: Gaussian `GARCH(1,1)` maximum-likelihood fit plus next-step conditional-variance forecasting, with an EGARCH leverage baseline helper.
-- `rbergomi.py`: rough Bergomi simulation, Monte Carlo pricing, variance-swap valuation, and single-smile calibration utilities.
-- `realized_vol.py`: realized variance, bipower variation, jump diagnostics, and HAR-RV forecasting helpers for daily variance signals.
-- `rough_vol_pipeline.py`: end-to-end Wave 2 comparison pipeline that lines up HAR-RV, GARCH(1,1), and rough Bergomi next-day variance forecasts.
+## Honest Caveats
 
-## Week 8 Forecast Horserace
+- **125-day SPY window is small**: the realized-vol horserace is too short for a strong statistical claim.
+- **Implied-vol PCA window is short**: the default story is still the 80-date fixture panel, while the live snapshot panel needs more accrual before it becomes a fair out-of-sample surface-forecast test.
+- **rBergomi is a prototype**: the calibration loop works on bundled fixtures but is not benchmarked at production scale.
+- **Free data only**: SPY via `yfinance` plus bundled fixtures. No SPX history, no institutional vendor feed, and no richer point-in-time metadata than the public source exposes.
 
-`src/p3/forecast_horserace.py` runs HAR-RV (Corsi 2009) and GARCH(1,1) (Bollerslev 1986) head-to-head on 1/5/22-day variance forecasts under MSE and QLIKE (Patton 2011) losses. Run `python scripts/run_forecast_horserace.py --spot-csv <path> --out-dir results/forecast_horserace/`.
+## References
 
-Measured on 125 days of SPY spot (2025-10 → 2026-04, daily-RV proxy from squared log returns):
+- Corsi, F. (2009). A Simple Approximate Long-Memory Model of Realized Volatility. *Journal of Financial Econometrics* 7(2).
+- Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. *Journal of Econometrics* 31.
+- Patton, A. J. (2011). Volatility forecast comparison using imperfect volatility proxies. *Journal of Econometrics* 160.
+- Gatheral, J. (2004). A parsimonious arbitrage-free implied volatility parameterization with application to the valuation of volatility derivatives. *Global Derivatives & Risk Management* presentation.
+- Gatheral, J. & Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance* 14(1).
+- Bayer, C., Friz, P., & Gatheral, J. (2016). Pricing under rough volatility. *Quantitative Finance* 16(6).
 
-| Horizon | MSE winner | QLIKE winner | n |
-| ---: | --- | --- | ---: |
-| 1d  | GARCH | GARCH | 64 |
-| 5d  | GARCH | HAR (very close) | 60 |
-| 22d | GARCH | GARCH | 43 |
+## Project Context
 
-Honest caveat: n=126 is too small to invoke Diebold-Mariano confidently. The implied-vol PCA story (Wave 1 primary) unblocks at ~30 trading days of accrued option snapshots; the daily-snapshot scheduler is installed via macOS LaunchAgent at `~/Library/LaunchAgents/com.p3.daily-snapshot.plist` and fires weekdays 17:05 local. Calendar accrual starts 2026-04-20.
+This repo is project **P3** in a 5-project quant research portfolio prepared for buy-side QR internship applications for Summer 2027. The other four are:
 
-## Output Contract
+- [`p1_factor_research`](https://github.com/pdwi2020/p1_factor_research) — cross-sectional equity factor research on Russell 3000 with BARRA and Almgren-Chriss capacity
+- [`p2_market_maker`](https://github.com/pdwi2020/p2_market_maker) — Avellaneda-Stoikov market maker with HJB derivation and a queue-reactive Glosten-Milgrom layer (flagship)
+- [`p4_stat_arb`](https://github.com/pdwi2020/p4_stat_arb) — S&P 500 statistical arbitrage with multiple-testing control and SPA / Reality Check validation
+- [`p5_gpu_mc_exotics`](https://github.com/pdwi2020/p5_gpu_mc_exotics) — GPU-accelerated Monte Carlo for exotic options on CUDA T4 (flagship)
 
-Each run writes deterministic artifacts under `results/<run_name>/`:
+## License
 
-- `cleaned_panel.csv`
-- `calibration_table.csv`
-- `no_arb_smile_checks.csv`
-- `no_arb_calendar_checks.csv`
-- `no_arb_summary.json`
-- `surface_grid.csv`
-- `pca_scores.csv`
-- `pca_loadings.csv`
-- `forecast_metrics.csv`
-- `variance_swap_proxy.csv`
-- `summary.json`
-- `pca_explained_variance.png`
-- `variance_swap_proxy.png`
-
-## Data Notes
-
-The repo uses one normalized option schema across fixture, synthetic, and live snapshot modes:
-
-- `date`, `underlier`, `expiration`, `dte`, `option_type`, `strike`, `bid`, `ask`, `mid`, `implied_vol`, `spot`, `forward`, `log_moneyness`, `ttm`, `volume`, `open_interest`, `source`
-
-In free-data mode the forward is proxied as `F = S * exp((r-q) * ttm)`, with config defaults `r=q=0`. That is acceptable for this MVP, but not for institutional SPX production research.
-
-The current live snapshot smoke run succeeded on April 9, 2026 and wrote cache files under `/Volumes/Crucial X9/data/market_data/p3/spy/`. The retained quote count was sparse after cleaning, which is expected for a single free/public snapshot and is why the research default remains the bundled fixture history.
-
-## Reproducibility
-
-- Python: `3.14.3` (shared env at `/Volumes/Crucial X9/alpha_engine/.venv`)
-- Seed: `seed: 42` in `configs/p3_config.yaml`
-- Data: bundled fixture at `data/fixtures/spy_option_history.csv`; live snapshots accruing under `data/spy_snapshots/`
-- Hardware: CPU-only; runs in <3 min on M2
-- Entry points: `make run` (full pipeline), `make backtest` (alias of run), `make snapshot-today` (one-shot snapshot), `make test`
-- Tests: `make test` — 55 passing, 2 skipped (MPS float64)
-
-## Limits
-
-- This is a `SPY` free-data MVP, not a substitute for SPX / WRDS / CBOE DataShop research.
-- `snapshot_cache` mode only becomes useful for forecasting once multiple days of snapshots have been accumulated.
-- The reported variance-swap path is a proxy signal based on forecast implied variance versus realized future variance. It is not a tradable production variance-swap backtest.
-- The drive contract still says “Python 3.11 via uv,” while the shared env used here is Python 3.14.3. That mismatch is recorded as technical debt, not hidden.
+MIT. See `LICENSE`.
