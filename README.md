@@ -2,126 +2,150 @@
 
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/) [![Tests](https://img.shields.io/badge/tests-55%20passing%2C%202%20skipped-brightgreen.svg)](tests/) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Data](https://img.shields.io/badge/data-SPY%20fixtures%20%2B%20daily%20accrual-informational.svg)](#daily-spy-snapshot-accrual)
 
-> A free-data SPY volatility research repo that calibrates smiles, compresses surface moves into PCA factors, and benchmarks realized-vol forecasts without pretending a 125-day sample is enough to settle the question.
+> A free-data SPY volatility research repo that fits smiles, compresses surface moves into PCA factors, and keeps the forecasting claims honest.
 
 ## TL;DR
 
-- Default-fixture PCA is almost entirely a level factor: PC1 explains 99.07% of aligned surface variance.
-- The no-arbitrage SSVI fixture is flatter and more two-factor: PC1 is 89.14% and PC2 is 10.60%.
-- HAR-RV and GARCH(1,1) run a close horserace on the 125-trading-day SPY realized-variance proxy from October 10, 2025 through April 10, 2026; GARCH wins at `h=1` and `h=22`, while `h=5` splits MSE and QLIKE.
-- The implied-vol panel can keep accruing through a weekday macOS background job that snapshots SPY option chains after the close.
+- The default fixture is almost a pure level-factor story: PC1 explains `99.07%` of aligned surface variance.
+- The no-arbitrage SSVI fixture is broader but still concentrated: PC1 is `89.14%`, PC2 is `10.60%`.
+- HAR-RV and GARCH(1,1) are close on the stored 125-day realized-variance benchmark, with GARCH winning `h=1` and `h=22` and `h=5` effectively split.
+- The repo is built to keep accruing daily SPY option-chain snapshots after the close so the implied-vol panel can grow beyond the bundled fixtures.
 
 ![PCA explained variance — SSVI fixture](results/fixture_ssvi/pca_explained_variance.png)
 
 ## Background
 
-Volatility-surface work is easiest to oversell when the modeling stack is broad and the data window is short. P3 is built to do the opposite. The repo keeps the workflow modular: raw-smile calibration, no-arbitrage surface control, rough-vol prototyping, PCA compression, and a separate realized-vol forecasting benchmark.
+P3 is about a narrow question with a broad modeling stack: how should a small, reproducible research repo represent and forecast volatility-surface dynamics without over-claiming what a short free-data sample can support?
 
-The smile side starts with raw SVI slices on total variance. Those slices are then placed into a fixed log-moneyness by tenor grid so that PCA is run on a stable surface representation rather than on unstable parameter vectors. That is the right object if the question is how implied-vol surfaces move through time rather than how one day's calibration parameters happened to be labeled.
+The implied-vol side starts with smile parametrization. A raw option chain is not yet a stable time-series object, because expiries rotate, listed strikes drift with spot, and the shape of the smile is easiest to compare in log-moneyness space rather than in raw strikes. P3 therefore calibrates daily slices in total variance, evaluates those slices on a fixed tenor-by-log-moneyness grid, and runs PCA on the aligned surface representation instead of on unstable parameter vectors.
 
-The realized-vol side is deliberately simpler. The repo compares HAR-RV and GARCH(1,1) on a walk-forward SPY variance proxy because that experiment is already available with current data. It does not depend on waiting for a larger panel of daily option snapshots, so it provides an honest benchmark while the longer-horizon implied-vol history is still growing.
+The realized-vol side is intentionally simpler. While the surface history is still accruing, the repo can already run a walk-forward benchmark on SPY daily spot history using an annualized squared-return variance proxy. That gives a defensible HAR-RV versus GARCH(1,1) horserace now, rather than waiting for months of additional option snapshots before saying anything quantitative.
 
-At repo level, the current stored fixture run contains:
+The stored artifacts already cover the core story:
 
-- `5,760` option rows.
-- `80` surface dates.
-- `320` calibrated smiles.
+- `5,760` option rows in each fixture run.
+- `80` surface dates in the stored fixture history.
+- `320` calibrated smiles in each fixture run.
 - `100%` butterfly and calendar pass rates in the stored fixture summaries.
-- Best default-fixture surface RMSE of `9.12e-05` in `results/default_fixture_mvp/forecast_metrics.csv`.
+- Best default-fixture surface RMSE of `9.12e-05`.
+- A real snapshot integration path that already verifies live SPY chain ingestion, even though it does not yet have enough dates for a fair time-series PCA exercise.
 
 ## Methods
 
-### SVI smile calibration
+### SVI
 
-P3 fits raw SVI on total variance slice by slice:
+P3 fits raw SVI to total variance slice by slice:
 
 ```text
 w(k) = a + b * [rho * (k - m) + sqrt((k - m)^2 + sigma^2)]
 ```
 
-where `k` is log-moneyness and `w(k)` is total variance. In the stored fixture runs, the calibrated smiles are written to `results/*/calibration_table.csv`, and the renderer used for this README pulls a real saved slice from there when possible.
+where `k` is log-moneyness and `w(k)` is total variance. This is the Gatheral parameterization: compact, interpretable, and still flexible enough to recover the left-skewed SPY-style smile that shows up in the fixture panels.
 
-### SSVI surface control
+The stored fixture outputs write the calibrated parameters into `results/*/calibration_table.csv`, which is why the README can show a saved smile with market crosses against a fitted SVI curve instead of using a hand-drawn schematic.
 
-SSVI gives the project a no-arbitrage surface envelope rather than a collection of independent smiles. In practice, that matters because PCA on a fixed tenor-by-log-moneyness grid is only as credible as the consistency of the surfaces being compared across dates.
+### SSVI
 
-### rBergomi prototype
+SVI handles one slice at a time. SSVI is the repo's way to put surface structure around those smiles and keep the no-arbitrage discussion explicit. In practice that matters because the interesting object for PCA is not a single smile but the daily movement of an aligned surface across tenors and log-moneyness buckets.
 
-The rough-vol component is intentionally prototype-grade. It is useful as a structural bridge from smile calibration to variance forecasting, but it is not presented here as a production calibration engine or as a statistically tight estimate of the Hurst parameter.
+The bundled SSVI fixture is useful because it changes the factor mix. The default fixture looks almost one-dimensional, while the SSVI fixture still has a dominant level factor but leaves visibly more room for a second mode.
 
-### HAR-RV and GARCH(1,1)
+### rBergomi
 
-The forecasting benchmark uses a walk-forward design with `initial_window=60` and horizons `(1, 5, 22)`. HAR-RV follows Corsi (2009): daily, weekly, and monthly realized-vol averages enter a linear regression. GARCH(1,1) follows Bollerslev (1986): returns feed a conditional-variance recursion that is then iterated forward over the same horizon.
+The rough-vol component is intentionally prototype-grade. It sits in the repo as the structural bridge between smile geometry and variance forecasting, not as a polished institutional calibration engine. That is the right level of ambition here: show the modeling link, keep the implementation readable, and stay honest about how much inference a short realized-vol history can support.
 
-### Loss functions
+### HAR-RV
 
-The repo reports both MSE and QLIKE:
+HAR-RV follows Corsi (2009). The forecasting regression uses daily, weekly, and monthly realized-variance averages as predictors for the future average realized variance over the target horizon. In this repo, that means a transparent linear benchmark whose signal source is easy to inspect and explain.
+
+### GARCH(1,1)
+
+GARCH(1,1) follows Bollerslev (1986). Returns feed the conditional-variance recursion, and the fitted variance is iterated forward analytically over each forecast horizon. That gives the repo a canonical parametric benchmark with enough structure to matter and little enough complexity to keep the comparison legible.
+
+### Evaluation
+
+The stored realized-vol horserace uses:
+
+- `125` trading days from October 10, 2025 through April 10, 2026.
+- `initial_window=60`.
+- Forecast horizons `(1, 5, 22)`.
+- Two losses: MSE and QLIKE.
+
+QLIKE is reported because the target is a noisy realized-variance proxy rather than latent variance:
 
 ```text
 QLIKE(actual, forecast) = log(forecast) + actual / forecast - 1
 ```
 
-QLIKE matters here because the target is a realized-variance proxy rather than true latent variance. That is the reason the README highlights both losses rather than only the easier-to-read MSE chart.
+That matters. MSE is easy to read, but QLIKE is the more defensible ranking metric when the realized-vol target is itself imperfect.
 
 ## Headline figures
 
 ### Example SVI smile fit
 
-This figure uses a saved slice from `results/default_fixture_mvp/` when it is present. If those files are absent, `scripts/render_readme_figures.py` falls back to a synthetic five-strike slice with plausible SVI parameters.
+The README renderer looks for a saved implied-vol slice under `results/` before using any synthetic fallback. In the current repo it pulls a clean fixture slice from `results/default_fixture_mvp/cleaned_panel.csv`, deduplicates call and put quotes at the same strike, and overlays the saved SVI parameters from `results/default_fixture_mvp/calibration_table.csv`.
 
 ![SVI smile fit](results/readme_figures/svi_smile_fit.png)
 
 ### PCA of implied-vol surface
 
-The default fixture is nearly one-factor. The SSVI fixture is still dominated by the first factor, but not to the same extent.
+The fixture comparison is the simplest way to see what the repo is really extracting. The default fixture is almost all level. The SSVI fixture is still dominated by the first component, but it is less degenerate.
 
 ![PCA explained variance — default fixture](results/default_fixture_mvp/pca_explained_variance.png)
 ![PCA explained variance — SSVI fixture](results/fixture_ssvi/pca_explained_variance.png)
 
 ### Variance-swap proxy term structure
 
-These plots are useful because they connect the fitted surface story to a more directly variance-linked object.
+These plots matter because they connect the smile-fitting layer to a more directly variance-linked object. The point is not that the repo has solved variance-swap modeling; the point is that the fitted surface is already being turned into something economically interpretable.
 
 ![Variance swap proxy — default fixture](results/default_fixture_mvp/variance_swap_proxy.png)
 ![Variance swap proxy — SSVI fixture](results/fixture_ssvi/variance_swap_proxy.png)
 
 ### HAR-RV vs GARCH(1,1) horserace
 
-The existing repo plot shows the aggregate two-panel comparison. The new README figure makes the horizon-by-horizon split explicit:
+The stored benchmark summary in `results/forecast_horserace/summary.json` is:
+
+- `h=1`: HAR MSE `1.6230e-03`, QLIKE `-3.5361`; GARCH MSE `1.5487e-03`, QLIKE `-3.5690`.
+- `h=5`: HAR MSE `3.4571e-04`, QLIKE `-3.5546`; GARCH MSE `3.2469e-04`, QLIKE `-3.5503`.
+- `h=22`: HAR MSE `1.4910e-04`, QLIKE `-3.6378`; GARCH MSE `1.2348e-04`, QLIKE `-3.6856`.
+
+The existing repo chart shows the aggregate comparison. The README-specific figure makes the horizon split explicit.
 
 ![QLIKE and MSE losses](results/forecast_horserace/qlike_mse.png)
 ![HAR vs GARCH losses by horizon](results/readme_figures/har_vs_garch_losses.png)
 
-Numerically, the cached results are:
+The ranking is the important part:
 
-- `h=1`: GARCH beats HAR on both MSE (`1.5487e-03` vs `1.6230e-03`) and QLIKE (`-3.5690` vs `-3.5361`).
-- `h=5`: GARCH has the lower MSE (`3.2469e-04` vs `3.4571e-04`), while HAR has the slightly better QLIKE (`-3.5546` vs `-3.5503`).
-- `h=22`: GARCH again wins both MSE (`1.2348e-04` vs `1.4910e-04`) and QLIKE (`-3.6856` vs `-3.6378`).
+- GARCH wins cleanly at `h=1`.
+- `h=5` is close enough that the answer depends on which loss you emphasize.
+- GARCH wins again at `h=22`.
 
 ## What's in the repo
 
+The codebase is small enough to navigate directly and modular enough to map onto the research narrative:
+
 - `src/p3/svi_calibration.py` fits raw SVI smiles on total variance.
 - `src/p3/ssvi.py` calibrates and evaluates no-arbitrage SSVI surfaces.
-- `src/p3/rbergomi.py` and `src/p3/rough_vol_pipeline.py` hold the rough-vol prototype.
-- `src/p3/surface_pca.py` aligns surfaces and computes PCA.
-- `src/p3/forecast_horserace.py` runs the HAR-RV vs GARCH(1,1) walk-forward comparison.
+- `src/p3/surface_pca.py` aligns surfaces on a fixed grid and computes PCA factors.
+- `src/p3/rbergomi.py` and `src/p3/rough_vol_pipeline.py` cover the rough-vol prototype.
+- `src/p3/forecast_horserace.py` runs the HAR-RV versus GARCH(1,1) walk-forward benchmark.
 - `src/p3/daily_snapshot.py` and `scripts/daily_spy_snapshot.py` handle incremental SPY snapshot accrual.
-- `results/default_fixture_mvp/`, `results/fixture_ssvi/`, and `results/forecast_horserace/` contain the stored outputs referenced in this README.
-- `scripts/render_readme_figures.py` regenerates the two README-specific PNGs.
+- `results/default_fixture_mvp/`, `results/fixture_ssvi/`, `results/forecast_horserace/`, and `results/real_snapshot_mvp/` contain the cached outputs referenced throughout this README.
+- `scripts/render_readme_figures.py` regenerates the two README-specific figures.
 
-High-level tree:
+Quick tree:
 
 ```text
 p3_vol_surface/
 |-- configs/
 |-- data/
-|   \-- fixtures/
 |-- docs/
 |-- results/
 |   |-- default_fixture_mvp/
 |   |-- fixture_ssvi/
 |   |-- forecast_horserace/
-|   \-- readme_figures/
+|   |-- readme_figures/
+|   \-- real_snapshot_mvp/
 |-- scripts/
 |-- src/
 |   \-- p3/
@@ -145,37 +169,38 @@ make test   # 55 passing + 2 skipped (MPS float64)
 
 Useful follow-ups:
 
-- `make backtest` is an alias for `make run`.
-- `make download` fetches the current SPY snapshot path used by the data loader.
+- `make download` fetches the current SPY snapshot path used by the loader.
+- `make snapshot-today` runs the standalone daily snapshot command once.
 - `python scripts/run_forecast_horserace.py` regenerates the realized-vol benchmark artifacts.
-- `python scripts/render_readme_figures.py` rewrites the two README-specific PNGs.
+- `python scripts/render_readme_figures.py` regenerates the two README-only PNGs.
 
 ## Daily SPY snapshot accrual
 
-The intended operating model is a weekday macOS background job that fetches SPY option chains after the close at `17:05` local time.
+The operational idea is simple: keep adding one SPY option-chain snapshot per weekday after the close so the repo gradually grows from a credible fixture demo into a fairer multi-date surface forecasting exercise.
 
-The repo currently checks in `scripts/install_daily_snapshot_cron.sh`, which prints the exact cron entry used for that schedule and appends logs under `data/spy_snapshots/`. If you prefer `launchd`, the same command can be moved into a LaunchAgent, but the plist itself is not currently checked in here.
+The current checked-in scheduler helper is `scripts/install_daily_snapshot_cron.sh`, which targets a weekday `17:05` local run of `scripts/daily_spy_snapshot.py`. If you prefer `launchd`, the same command can be wrapped in a LaunchAgent plist such as `scripts/com.p3.daily-snapshot.plist` and scheduled for the same post-close window.
 
-That matters for the research roadmap because the implied-vol PCA forecasting story needs more multi-date surface history than the bundled fixtures alone provide. The daily accrual path is how the panel grows from a good static demo into a fairer out-of-sample surface experiment.
+That accrual path matters because the real-data integration is already verified, but the live panel is still short. The cached `results/real_snapshot_mvp/summary.json` shows two snapshot dates and only one date with enough expiries for a usable surface, which is enough to validate ingestion and smile fitting but not enough for a serious time-series PCA or out-of-sample implied-vol forecasting exercise.
 
 ## Methodology highlights
 
-- Gatheral SVI is used for parsimonious smile fitting at the slice level.
-- Gatheral-Jacquier SSVI is used to impose static no-arbitrage structure across the surface.
-- Bayer-Friz-Gatheral rBergomi appears as the rough-vol bridge from smile geometry to variance forecasting.
-- Corsi HAR-RV is the transparent benchmark that uses daily, weekly, and monthly realized-vol information.
-- Bollerslev GARCH(1,1) is the canonical conditional-variance competitor.
-- Patton QLIKE is included because the realized-vol target is noisy and underprediction should be penalized more sharply than a symmetric loss alone would imply.
-- Heston is relevant as the classic stochastic-vol benchmark in the background literature, even though P3 does not calibrate Heston directly.
+- Gatheral SVI is the slice-level workhorse for parsimonious smile fitting.
+- Gatheral-Jacquier SSVI is the no-arbitrage surface control layer.
+- Bayer-Friz-Gatheral rBergomi is the rough-vol bridge from smile shape to variance forecasting ideas.
+- Corsi HAR-RV is the transparent linear benchmark for realized-vol forecasting.
+- Bollerslev GARCH(1,1) is the canonical conditional-variance comparator.
+- Patton QLIKE is included because the realized-vol target is noisy and ranking forecasts under that noise needs more than squared error alone.
+- Heston belongs in the background literature even though this repo does not calibrate Heston directly.
 
 ## Honest caveats
 
-- The realized-vol horserace uses only `125` daily observations from October 10, 2025 through April 10, 2026, so the result is more about workflow credibility than about a definitive empirical ranking.
-- The forecasting target is a squared-return realized-variance proxy, not intraday realized variance.
-- Default-fixture PCA is dominated by a level factor, which is informative but not especially subtle.
-- The SSVI fixture usefully broadens the factor mix, but it is still a fixture result rather than a large live history.
-- The rough-vol module is a prototype and should be read that way.
-- Free data is a feature of this repo, but it is also a ceiling on how far the empirical claims should be pushed.
+- The realized-vol horserace uses only `125` daily observations, so it is a workflow result before it is a strong empirical claim.
+- The realized-vol target is annualized squared daily returns, not an intraday realized-variance estimate.
+- Default-fixture PCA is informative, but a `99%` first component is mostly a level-factor story rather than a rich factor decomposition.
+- The SSVI fixture broadens the factor mix, but it is still a stored fixture result rather than a long live-history result.
+- The real snapshot path is verified, yet the current live panel is too short for meaningful surface forecasting.
+- The rough-vol module is prototype-grade, and any Hurst-style inference from such a short realized-vol window should be treated as wide-error-bar evidence rather than as a settled estimate.
+- Free data is a feature of this repo and a ceiling on how far the statistical claims should be pushed.
 
 ## Project structure
 
@@ -196,22 +221,45 @@ That matters for the research roadmap because the implied-vol PCA forecasting st
 |   |   |-- calibration_table.csv
 |   |   |-- cleaned_panel.csv
 |   |   |-- forecast_metrics.csv
+|   |   |-- no_arb_calendar_checks.csv
+|   |   |-- no_arb_smile_checks.csv
+|   |   |-- no_arb_summary.json
 |   |   |-- pca_explained_variance.png
+|   |   |-- pca_loadings.csv
+|   |   |-- pca_scores.csv
 |   |   |-- summary.json
+|   |   |-- surface_grid.csv
+|   |   |-- variance_swap_proxy.csv
 |   |   \-- variance_swap_proxy.png
 |   |-- fixture_ssvi
 |   |   |-- calibration_table.csv
 |   |   |-- cleaned_panel.csv
+|   |   |-- forecast_metrics.csv
+|   |   |-- no_arb_calendar_checks.csv
+|   |   |-- no_arb_smile_checks.csv
+|   |   |-- no_arb_summary.json
 |   |   |-- pca_explained_variance.png
+|   |   |-- pca_loadings.csv
+|   |   |-- pca_scores.csv
 |   |   |-- summary.json
+|   |   |-- surface_grid.csv
+|   |   |-- variance_swap_proxy.csv
 |   |   \-- variance_swap_proxy.png
 |   |-- forecast_horserace
 |   |   |-- horserace_results.csv
 |   |   |-- qlike_mse.png
 |   |   \-- summary.json
-|   \-- readme_figures
-|       |-- har_vs_garch_losses.png
-|       \-- svi_smile_fit.png
+|   |-- readme_figures
+|   |   |-- har_vs_garch_losses.png
+|   |   \-- svi_smile_fit.png
+|   \-- real_snapshot_mvp
+|       |-- calibration_table.csv
+|       |-- cleaned_panel.csv
+|       |-- no_arb_calendar_checks.csv
+|       |-- no_arb_smile_checks.csv
+|       |-- no_arb_summary.json
+|       |-- summary.json
+|       \-- surface_grid.csv
 |-- scripts
 |   |-- daily_spy_snapshot.py
 |   |-- install_daily_snapshot_cron.sh

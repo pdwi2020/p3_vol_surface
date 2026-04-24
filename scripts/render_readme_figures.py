@@ -31,6 +31,27 @@ def read_csv_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+PREFERRED_SLICES = (
+    ("default_fixture_mvp", "2024-01-02", "2024-01-23"),
+    ("fixture_ssvi", "2024-01-02", "2024-01-23"),
+)
+
+
+def _choose_calibration_row(calibrations: list[dict[str, str]], run_name: str) -> dict[str, str] | None:
+    for preferred_run, preferred_date, preferred_expiration in PREFERRED_SLICES:
+        if run_name != preferred_run:
+            continue
+        for row in calibrations:
+            if row["date"] == preferred_date and row["expiration"] == preferred_expiration:
+                return row
+    if not calibrations:
+        return None
+    return min(
+        calibrations,
+        key=lambda row: (row["date"], int(float(row["dte"])), row["expiration"]),
+    )
+
+
 def find_saved_slice() -> dict[str, object] | None:
     preferred_runs = ("default_fixture_mvp", "fixture_ssvi", "real_snapshot_mvp")
     for run_name in preferred_runs:
@@ -44,32 +65,30 @@ def find_saved_slice() -> dict[str, object] | None:
             for row in read_csv_rows(calibration_path)
             if row.get("fit_success", "").lower() == "true" and int(float(row.get("quote_count", "0") or 0)) >= 5
         ]
-        if not calibrations:
+        chosen = _choose_calibration_row(calibrations, run_name)
+        if chosen is None:
             continue
 
-        chosen = max(
-            calibrations,
-            key=lambda row: (float(row["b"]), float(row["ttm"]), -float(row["fit_rmse"])),
-        )
-        by_k: dict[float, dict[str, float]] = {}
+        by_strike: dict[float, dict[str, float]] = {}
         for row in read_csv_rows(panel_path):
             if row["date"] != chosen["date"] or row["expiration"] != chosen["expiration"]:
                 continue
-            key = round(float(row["log_moneyness"]), 10)
-            bucket = by_k.setdefault(key, {"strike_sum": 0.0, "vol_sum": 0.0, "count": 0.0})
+            key = round(float(row["strike"]), 8)
+            bucket = by_strike.setdefault(key, {"strike_sum": 0.0, "k_sum": 0.0, "vol_sum": 0.0, "count": 0.0})
             bucket["strike_sum"] += float(row["strike"])
+            bucket["k_sum"] += float(row["log_moneyness"])
             bucket["vol_sum"] += float(row["implied_vol"])
             bucket["count"] += 1.0
 
-        if not by_k:
+        if len(by_strike) < 5:
             continue
 
         points = []
-        for key, bucket in sorted(by_k.items()):
+        for _, bucket in sorted(by_strike.items()):
             count = bucket["count"]
             points.append(
                 {
-                    "log_moneyness": key,
+                    "log_moneyness": bucket["k_sum"] / count,
                     "strike": bucket["strike_sum"] / count,
                     "implied_vol": bucket["vol_sum"] / count,
                 }
@@ -253,7 +272,8 @@ def render_horserace_losses(out_path: Path) -> None:
     axes[0].yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.1e}"))
     axes[1].set_ylabel("Loss")
     axes[1].axhline(0.0, color="#7d8590", linewidth=0.8)
-    fig.legend(frameon=False, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.04))
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.04))
     fig.text(
         0.5,
         0.01,
