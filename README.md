@@ -321,3 +321,16 @@ This repo is project `P3` in a five-project quant research portfolio prepared fo
 ## License
 
 MIT. See `LICENSE`.
+
+## Data Sources
+
+All data sourced from the X9 DuckDB catalog at `/Volumes/Crucial X9/data/catalog.duckdb`.
+
+| View | Description |
+|---|---|
+| `binance_btc_trades` | Binance BTC spot trades (2017–2025, 75 GB) |
+| `bybit_btc_lob` | Bybit L2 depth for realized vol estimation |
+| `ff_famafrench_ff5_daily` | Fama-French factors for factor-adjusted vol |
+
+Realized variance computed from trade tick data. Implied vol surface fitted to
+DuckDB aggregated OHLCV. See `src/p3/data/` for loaders.
