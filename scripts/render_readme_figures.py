@@ -53,7 +53,7 @@ def _choose_calibration_row(calibrations: list[dict[str, str]], run_name: str) -
 
 
 def find_saved_slice() -> dict[str, object] | None:
-    preferred_runs = ("default_fixture_mvp", "fixture_ssvi", "real_snapshot_mvp")
+    preferred_runs = ("real_snapshot", "real_snapshot_mvp", "synthetic_pipeline_check")
     for run_name in preferred_runs:
         panel_path = ROOT / "results" / run_name / "cleaned_panel.csv"
         calibration_path = ROOT / "results" / run_name / "calibration_table.csv"
@@ -95,7 +95,7 @@ def find_saved_slice() -> dict[str, object] | None:
             )
 
         return {
-            "source": f"{run_name} fixture slice",
+            "source": "synthetic test" if run_name == "synthetic_pipeline_check" else "real snapshot",
             "date": chosen["date"],
             "expiration": chosen["expiration"],
             "dte": int(float(chosen["dte"])),
@@ -108,36 +108,6 @@ def find_saved_slice() -> dict[str, object] | None:
     return None
 
 
-def synthetic_slice() -> dict[str, object]:
-    spot = 100.0
-    forward = 100.0
-    ttm = 1.0
-    params = {"a": 0.04, "b": 0.10, "rho": -0.60, "m": 0.0, "sigma": 0.20}
-    points = []
-    for ratio in (0.8, 0.9, 1.0, 1.1, 1.2):
-        strike = ratio * spot
-        log_moneyness = math.log(strike / forward)
-        total_variance = svi_total_variance(log_moneyness, params)
-        points.append(
-            {
-                "log_moneyness": log_moneyness,
-                "strike": strike,
-                "implied_vol": math.sqrt(max(total_variance / ttm, 1e-12)),
-            }
-        )
-    return {
-        "source": "synthetic fallback slice",
-        "date": "synthetic",
-        "expiration": "synthetic",
-        "dte": 252,
-        "ttm": ttm,
-        "spot": spot,
-        "forward": forward,
-        "params": params,
-        "points": points,
-    }
-
-
 def ratio_grid(min_k: float, max_k: float, spot: float, forward: float, steps: int = 201) -> list[float]:
     if steps < 2:
         return [(forward / spot) * math.exp(min_k)]
@@ -148,7 +118,9 @@ def ratio_grid(min_k: float, max_k: float, spot: float, forward: float, steps: i
 
 
 def render_svi_smile(out_path: Path) -> None:
-    payload = find_saved_slice() or synthetic_slice()
+    payload = find_saved_slice()
+    if payload is None:
+        raise FileNotFoundError("No saved calibrated option slice is available.")
     params = payload["params"]
     ttm = float(payload["ttm"])
     spot = float(payload["spot"])
@@ -169,8 +141,8 @@ def render_svi_smile(out_path: Path) -> None:
 
     fig, ax = plt.subplots(figsize=(8.6, 5.0))
     ax.plot(fit_x, fit_y, color="#124559", linewidth=2.4, label="SVI fit")
-    ax.scatter(market_x, market_y, color="#d95d39", marker="x", s=85, linewidths=2.0, label="Market slice")
-    ax.set_title("Example SVI smile fit")
+    ax.scatter(market_x, market_y, color="#d95d39", marker="x", s=85, linewidths=2.0, label=str(payload["source"]))
+    ax.set_title(f"SVI smile fit: {payload['source']}")
     ax.set_xlabel("Strike / spot")
     ax.set_ylabel("Implied volatility")
     ax.yaxis.set_major_formatter(PercentFormatter(1.0))
@@ -277,7 +249,7 @@ def render_horserace_losses(out_path: Path) -> None:
     fig.text(
         0.5,
         0.01,
-        "Lower is better. GARCH wins h=1 and h=22; h=5 is effectively a split decision.",
+        "Target: annualized squared daily returns; 125 observations; initial window: 60.",
         ha="center",
         fontsize=10,
     )

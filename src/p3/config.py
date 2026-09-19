@@ -98,8 +98,8 @@ class SimulationConfig(BaseModel):
 class P3Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    run_name: str = "default_fixture_mvp"
-    data_mode: str = "fixture_history"
+    run_name: str = "real_snapshot"
+    data_mode: Literal["synthetic_fixture", "snapshot_cache"] = "snapshot_cache"
     paths: PathsConfig = Field(default_factory=PathsConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
     grid: GridConfig = Field(default_factory=GridConfig)
@@ -125,7 +125,7 @@ class P3Config(BaseModel):
         return self.paths.alpha_trace_dir.joinpath(self.run_name, *parts)
 
     def fixture_file(self) -> Path:
-        return self.paths.fixture_dir / "spy_option_history.csv"
+        return self.paths.fixture_dir / "synthetic_option_panel.csv"
 
 
 def resolve_path(path_like: str | Path) -> Path:

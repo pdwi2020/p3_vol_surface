@@ -1,5 +1,5 @@
-run_name: fixture_ssvi
-data_mode: fixture_history
+run_name: synthetic_pipeline_check
+data_mode: synthetic_fixture
 
 paths:
   cache_dir: /Volumes/Crucial X9/data/market_data/p3
@@ -8,7 +8,7 @@ paths:
   alpha_trace_dir: docs/alpha_engine_trace
 
 market:
-  underlier: SPY
+  underlier: SYN
   risk_free_rate: 0.0
   dividend_yield: 0.0
   live_history_period: 6mo

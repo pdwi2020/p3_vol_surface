@@ -1,5 +1,5 @@
-run_name: default_fixture_mvp
-data_mode: fixture_history
+run_name: real_snapshot
+data_mode: snapshot_cache
 
 paths:
   cache_dir: /Volumes/Crucial X9/data/market_data/p3

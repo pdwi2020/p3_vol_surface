@@ -113,8 +113,8 @@ def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: st
     return cleaned.sort_values(["date", "expiration", "option_type", "strike"]).reset_index(drop=True)
 
 
-def generate_fixture_history(config: P3Config, *, n_dates: int | None = None, source: str = "fixture_history") -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Generate a deterministic multi-date options panel for offline runs."""
+def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Generate a deterministic synthetic option panel for tests only."""
 
     periods = n_dates or config.simulation.synthetic_n_dates
     rng = np.random.default_rng(config.simulation.seed)
@@ -171,7 +171,7 @@ def generate_fixture_history(config: P3Config, *, n_dates: int | None = None, so
                     rows.append(
                         {
                             "date": pd.Timestamp(date),
-                            "underlier": config.market.underlier,
+                            "underlier": "SYN",
                             "expiration": expiration,
                             "option_type": option_type,
                             "strike": round(float(strike), 4),
@@ -185,37 +185,34 @@ def generate_fixture_history(config: P3Config, *, n_dates: int | None = None, so
                             "ttm": float(ttm),
                             "volume": int(max(5, 120 - 160 * abs(log_moneyness) - tenor_days // 2 + rng.integers(0, 10))),
                             "open_interest": int(max(25, 250 - 220 * abs(log_moneyness) + rng.integers(0, 20))),
-                            "source": source,
+                            "source": "synthetic",
                         }
                     )
 
     panel = pd.DataFrame(rows)
-    normalized = normalise_option_panel(panel, config, source=source)
+    normalized = normalise_option_panel(panel, config, source="synthetic")
     spot_df = normalized[["date", "spot"]].drop_duplicates().sort_values("date").reset_index(drop=True)
     return normalized, spot_df
 
 
-def write_fixture_history(config: P3Config) -> Path:
-    panel, _ = generate_fixture_history(config, source="fixture_history")
+def write_synthetic_fixture(config: P3Config) -> Path:
+    panel, _ = generate_synthetic_fixture(config)
     fixture_path = config.fixture_file()
     fixture_path.parent.mkdir(parents=True, exist_ok=True)
     panel.to_csv(fixture_path, index=False)
     return fixture_path
 
 
-def load_fixture_history(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
+def load_synthetic_fixture(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
     fixture_path = config.fixture_file()
     if not fixture_path.exists():
-        write_fixture_history(config)
+        raise FileNotFoundError(f"Missing synthetic test fixture: {fixture_path}")
     panel = pd.read_csv(fixture_path)
-    panel = normalise_option_panel(panel, config, source="fixture_history")
+    if not panel["source"].eq("synthetic").all() or not panel["underlier"].eq("SYN").all():
+        raise ValueError("The test fixture must be labelled synthetic with underlier SYN.")
+    panel = normalise_option_panel(panel, config, source="synthetic")
     spot_series = panel[["date", "spot"]].drop_duplicates().sort_values("date").set_index("date")["spot"]
     return panel, spot_series
-
-
-def load_synthetic_history(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
-    panel, spot_df = generate_fixture_history(config, source="synthetic")
-    return panel, spot_df.set_index("date")["spot"]
 
 
 def _snapshot_root(config: P3Config) -> Path:
@@ -227,7 +224,7 @@ def load_snapshot_cache(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
     spot_path = _snapshot_root(config) / "spot_history.csv"
     if not history_path.exists():
         raise FileNotFoundError(
-            f"Missing snapshot cache at {history_path}. Run `make download` or use `data_mode: fixture_history`."
+            f"Missing snapshot cache at {history_path}. Run `make download` to obtain real quotes."
         )
     panel = pd.read_csv(history_path)
     panel = normalise_option_panel(panel, config, source="snapshot_cache")
@@ -241,13 +238,11 @@ def load_snapshot_cache(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
 
 
 def load_option_panel(config: P3Config) -> tuple[pd.DataFrame, pd.Series]:
-    if config.data_mode == "fixture_history":
-        return load_fixture_history(config)
+    if config.data_mode == "synthetic_fixture":
+        return load_synthetic_fixture(config)
     if config.data_mode == "snapshot_cache":
         return load_snapshot_cache(config)
-    if config.data_mode == "synthetic":
-        return load_synthetic_history(config)
-    raise ValueError("config.data_mode must be one of: fixture_history, snapshot_cache, synthetic")
+    raise ValueError("config.data_mode must be one of: synthetic_fixture, snapshot_cache")
 
 
 def _maybe_fetch_aux_history(root: Path) -> list[str]:

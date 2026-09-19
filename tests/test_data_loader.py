@@ -4,8 +4,9 @@ import sys
 import types
 
 import pandas as pd
+import pytest
 
-from p3.data_loader import REQUIRED_OPTION_COLUMNS, download_live_snapshot, load_fixture_history, normalise_option_panel
+from p3.data_loader import REQUIRED_OPTION_COLUMNS, download_live_snapshot, load_synthetic_fixture, normalise_option_panel
 
 
 def test_normalise_option_panel_schema(base_config):
@@ -30,11 +31,20 @@ def test_normalise_option_panel_schema(base_config):
     assert normalized.loc[0, "ttm"] > 0
 
 
-def test_load_fixture_history(base_config):
-    panel, spot = load_fixture_history(base_config)
+def test_load_synthetic_fixture(base_config):
+    panel, spot = load_synthetic_fixture(base_config)
     assert not panel.empty
     assert panel["date"].nunique() >= 50
     assert spot.index.is_monotonic_increasing
+    assert panel["source"].eq("synthetic").all()
+    assert panel["underlier"].eq("SYN").all()
+
+
+def test_missing_synthetic_fixture_is_not_generated(base_config, tmp_path):
+    base_config.paths.fixture_dir = tmp_path
+    with pytest.raises(FileNotFoundError):
+        load_synthetic_fixture(base_config)
+    assert not base_config.fixture_file().exists()
 
 
 def test_download_live_snapshot_with_fake_yfinance(base_config, monkeypatch, tmp_path):

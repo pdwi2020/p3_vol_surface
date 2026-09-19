@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from p3.data_loader import load_fixture_history
+from p3.data_loader import load_synthetic_fixture
 from p3.no_arb_checks import butterfly_check, calendar_check
 from p3.surface_pca import SurfacePCA
 from p3.svi_calibration import SVICalibrator
 
 
 def _calibrated_fixture(base_config):
-    panel, _ = load_fixture_history(base_config)
+    panel, _ = load_synthetic_fixture(base_config)
     subset_dates = sorted(panel["date"].unique())[:25]
     panel = panel.loc[panel["date"].isin(subset_dates)].copy()
     calibrator = SVICalibrator(

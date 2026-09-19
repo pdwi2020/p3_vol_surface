@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from p3.data_loader import load_fixture_history
+from p3.data_loader import load_synthetic_fixture
 from p3.svi_calibration import SVICalibrator, svi_total_variance
 
 
@@ -40,7 +40,7 @@ def test_svi_fit_recovers_total_variance(base_config):
 
 
 def test_svi_fit_panel_returns_expected_smiles(base_config):
-    panel, _ = load_fixture_history(base_config)
+    panel, _ = load_synthetic_fixture(base_config)
     subset_dates = sorted(panel["date"].unique())[:3]
     subset = panel.loc[panel["date"].isin(subset_dates)].copy()
     calibrator = SVICalibrator(

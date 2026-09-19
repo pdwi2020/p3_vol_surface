@@ -207,25 +207,25 @@ def _forecast_models(config: P3Config, surfaces: pd.DataFrame, pca: SurfacePCA, 
     return metrics_df, pnl_df, best_model
 
 
-def _plot_explained_variance(pca: SurfacePCA, output_path: Path) -> None:
+def _plot_explained_variance(pca: SurfacePCA, output_path: Path, *, synthetic: bool = False) -> None:
     fig, ax = plt.subplots(figsize=(7, 4))
     ratios = pca.explained_variance_ratio()
     ax.bar([f"PC{i + 1}" for i in range(len(ratios))], ratios, color="#1f77b4")
     ax.set_ylabel("Explained Variance Ratio")
-    ax.set_title("P3 PCA Explained Variance")
+    ax.set_title("Synthetic test: PCA Explained Variance" if synthetic else "P3 PCA Explained Variance")
     fig.tight_layout()
     fig.savefig(output_path, dpi=150)
     plt.close(fig)
 
 
-def _plot_varswap_proxy(varswap_df: pd.DataFrame, output_path: Path) -> None:
+def _plot_varswap_proxy(varswap_df: pd.DataFrame, output_path: Path, *, synthetic: bool = False) -> None:
     fig, ax = plt.subplots(figsize=(8, 4))
     for model_name, model_df in varswap_df.groupby("model", sort=True):
         plotted = model_df.copy()
         plotted["target_date"] = pd.to_datetime(plotted["target_date"])
         ax.plot(plotted["target_date"], plotted["cumulative_pnl"], label=model_name)
     ax.axhline(0.0, color="black", linewidth=0.8, linestyle="--")
-    ax.set_title("Variance-Swap Proxy Cumulative PnL")
+    ax.set_title("Synthetic test: Variance Proxy PnL" if synthetic else "Variance-Swap Proxy Cumulative PnL")
     ax.set_ylabel("Cumulative Proxy PnL")
     ax.legend()
     fig.tight_layout()
@@ -293,8 +293,9 @@ def run(config_path: str | Path | None = None) -> dict[str, object]:
     forecast_metrics.to_csv(run_dir / "forecast_metrics.csv", index=False)
     varswap_proxy.to_csv(run_dir / "variance_swap_proxy.csv", index=False)
 
-    _plot_explained_variance(surface_pca, run_dir / "pca_explained_variance.png")
-    _plot_varswap_proxy(varswap_proxy, run_dir / "variance_swap_proxy.png")
+    synthetic = config.data_mode == "synthetic_fixture"
+    _plot_explained_variance(surface_pca, run_dir / "pca_explained_variance.png", synthetic=synthetic)
+    _plot_varswap_proxy(varswap_proxy, run_dir / "variance_swap_proxy.png", synthetic=synthetic)
 
     summary = {
         "run_name": config.run_name,

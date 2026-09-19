@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from p3.data_loader import load_fixture_history
+from p3.data_loader import load_synthetic_fixture
 from p3.no_arb_checks import calendar_check
 from p3.ssvi import SSVIParams, calibrate_ssvi, fit_ssvi_surface, ssvi_to_raw_svi_slice, ssvi_total_variance
 from p3.svi_calibration import SVICalibrator, svi_total_variance
@@ -130,7 +130,7 @@ def test_ssvi_round_trip(base_config):
 
 
 def test_ssvi_calendar_no_arb(base_config):
-    panel, _ = load_fixture_history(base_config)
+    panel, _ = load_synthetic_fixture(base_config)
     pass_flags = []
     for date in sorted(panel["date"].unique())[:8]:
         date_df = panel.loc[panel["date"] == date].copy()
