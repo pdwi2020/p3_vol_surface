@@ -5,24 +5,20 @@ import json
 import os
 from pathlib import Path
 
-_CACHE_DIR = Path("results/forecast_horserace")
-os.environ.setdefault("MPLCONFIGDIR", str(_CACHE_DIR / ".mplconfig"))
-os.environ.setdefault("XDG_CACHE_HOME", str(_CACHE_DIR))
-
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from p3.config import REPO_ROOT, load_config
 from p3.forecast_horserace import daily_rv_proxy_from_spot, summarize_horserace, walk_forward_horserace
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run the HAR-RV vs GARCH(1,1) realized-vol horserace.")
-    parser.add_argument("--spot-csv", default="/Volumes/Crucial X9/data/market_data/p3/spy/spot_history.csv")
-    parser.add_argument("--out-dir", default="results/forecast_horserace")
+    parser.add_argument("--spot-csv", type=Path, default=load_config().paths.data_dir / "real/snapshots/spot_history.csv")
+    parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / "results/forecast_horserace")
     parser.add_argument("--initial-window", type=int, default=60)
     parser.add_argument("--horizons", default="1,5,22")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def flatten_summary(summary: dict) -> pd.DataFrame:
@@ -34,6 +30,8 @@ def flatten_summary(summary: dict) -> pd.DataFrame:
 
 
 def plot_metrics(summary_frame: pd.DataFrame, out_path: Path) -> None:
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     x = np.arange(summary_frame["horizon"].nunique())
     width = 0.35
@@ -53,6 +51,9 @@ def plot_metrics(summary_frame: pd.DataFrame, out_path: Path) -> None:
 
 def main() -> None:
     args = parse_args()
+    cache_dir = load_config().paths.cache_dir
+    os.environ.setdefault("MPLCONFIGDIR", str(cache_dir / "matplotlib"))
+    os.environ.setdefault("XDG_CACHE_HOME", str(cache_dir))
     horizons = tuple(int(part) for part in args.horizons.split(",") if part.strip())
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

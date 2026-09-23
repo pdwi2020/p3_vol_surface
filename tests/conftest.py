@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
+import socket
 
 import pytest
 import yaml
@@ -9,6 +11,35 @@ import pandas as pd
 
 from p3.config import load_config
 from p3.implied_vol import black76_price
+
+
+def pytest_addoption(parser):
+    parser.addoption("--run-network", action="store_true", help="Run marked network tests.")
+    parser.addoption("--run-lake", action="store_true", help="Run marked historical-data tests.")
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        if "network" in item.keywords and not config.getoption("--run-network"):
+            item.add_marker(pytest.mark.skip(reason="Requires --run-network."))
+        if "lake" in item.keywords and (
+            not config.getoption("--run-lake") or not os.environ.get("P3_LAKE_DIR")
+        ):
+            item.add_marker(pytest.mark.skip(reason="Requires --run-lake and P3_LAKE_DIR."))
+
+
+@pytest.fixture(autouse=True)
+def isolated_environment(monkeypatch, request):
+    for variable in ("P3_DATA_DIR", "P3_CACHE_DIR", "P3_LAKE_DIR"):
+        if variable != "P3_LAKE_DIR" or not request.config.getoption("--run-lake"):
+            monkeypatch.delenv(variable, raising=False)
+    if not request.config.getoption("--run-network"):
+        def deny_connection(*args, **kwargs):
+            raise RuntimeError("Network access requires --run-network.")
+
+        monkeypatch.setattr(socket, "create_connection", deny_connection)
+        monkeypatch.setattr(socket.socket, "connect", deny_connection)
+        monkeypatch.setattr(socket.socket, "connect_ex", deny_connection)
 
 
 @pytest.fixture

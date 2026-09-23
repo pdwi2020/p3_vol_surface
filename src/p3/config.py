@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+import os
 from pathlib import Path
 from typing import Any, Literal
 
@@ -16,7 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 class PathsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    cache_dir: Path = Path("/Volumes/Crucial X9/data/market_data/p3")
+    data_dir: Path = Path("data")
+    lake_dir: Path | None = None
+    cache_dir: Path = Path(".cache")
     results_dir: Path = Path("results")
     fixture_dir: Path = Path("data/fixtures")
     alpha_trace_dir: Path = Path("docs/alpha_engine_trace")
@@ -128,6 +131,15 @@ class P3Config(BaseModel):
 
     @model_validator(mode="after")
     def _resolve_relative_paths(self) -> "P3Config":
+        for field, variable in (("data_dir", "P3_DATA_DIR"),
+                                ("lake_dir", "P3_LAKE_DIR"),
+                                ("cache_dir", "P3_CACHE_DIR")):
+            configured = os.environ.get(variable)
+            if configured:
+                setattr(self.paths, field, Path(configured))
+        self.paths.data_dir = resolve_path(self.paths.data_dir)
+        if self.paths.lake_dir is not None:
+            self.paths.lake_dir = resolve_path(self.paths.lake_dir)
         self.paths.cache_dir = resolve_path(self.paths.cache_dir)
         self.paths.results_dir = resolve_path(self.paths.results_dir)
         self.paths.fixture_dir = resolve_path(self.paths.fixture_dir)
@@ -147,7 +159,7 @@ class P3Config(BaseModel):
 
 
 def resolve_path(path_like: str | Path) -> Path:
-    path = Path(path_like)
+    path = Path(path_like).expanduser()
     if path.is_absolute():
         return path
     return REPO_ROOT / path
@@ -159,6 +171,8 @@ def default_config_path() -> Path:
 
 def load_config(path: str | Path | None = None) -> P3Config:
     config_path = resolve_path(path) if path is not None else default_config_path()
+    if path is not None and not config_path.is_file():
+        raise FileNotFoundError(f"Missing configuration: {config_path}")
     raw: dict[str, Any] = {}
     if config_path.exists():
         raw = yaml.safe_load(config_path.read_text()) or {}
@@ -169,7 +183,6 @@ def ensure_run_directories(config: P3Config) -> Path:
     run_dir = config.results_path()
     run_dir.mkdir(parents=True, exist_ok=True)
     config.paths.cache_dir.mkdir(parents=True, exist_ok=True)
-    config.paths.fixture_dir.mkdir(parents=True, exist_ok=True)
     config.paths.alpha_trace_dir.mkdir(parents=True, exist_ok=True)
     config.alpha_trace_path().mkdir(parents=True, exist_ok=True)
     return run_dir

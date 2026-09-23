@@ -2,7 +2,9 @@ run_name: synthetic_pipeline_check
 data_mode: synthetic_fixture
 
 paths:
-  cache_dir: /Volumes/Crucial X9/data/market_data/p3
+  data_dir: data
+  lake_dir: null
+  cache_dir: .cache
   results_dir: results
   fixture_dir: data/fixtures
   alpha_trace_dir: docs/alpha_engine_trace

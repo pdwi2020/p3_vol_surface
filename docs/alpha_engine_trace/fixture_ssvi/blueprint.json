@@ -29,6 +29,6 @@
     "best_model_surface_rmse": 0.00816596497023645,
     "best_model_factor_directional_accuracy": 0.5185185185185185,
     "best_model_varswap_sharpe": 0.0,
-    "results_dir": "/Volumes/Crucial X9/projects/p3_vol_surface/results/fixture_ssvi"
+    "results_dir": "results/fixture_ssvi"
   }
 }

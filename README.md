@@ -98,6 +98,19 @@ not a proof that every strike and maturity is arbitrage-free.
 
 ## Local verification
 
+Paths are relative to the repository, not the shell's working directory.
+`P3_DATA_DIR` overrides the local input root (default `data/`),
+`P3_CACHE_DIR` overrides the generated-cache root (default `.cache/`), and
+`P3_LAKE_DIR` selects a read-only historical-options directory with no default.
+Environment settings take precedence over YAML path settings. The shipped
+synthetic fixture remains in `data/fixtures/`, independently of external data.
+Loading configuration does not create or modify any input directory.
+
+For large runs, set `P3_CACHE_DIR` to a directory on a mounted data drive.
+Snapshots downloaded by the optional utility live in `<cache>/<underlier>/`.
+The daily-return horserace reads `<data>/real/snapshots/spot_history.csv`
+unless `--spot-csv` is supplied.
+
 ```bash
 python -m pip install -e '.[dev]'
 PYTHONPATH=src python -m pytest -q
