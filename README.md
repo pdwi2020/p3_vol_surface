@@ -137,6 +137,9 @@ PIP_NO_INDEX=1 PIP_FIND_LINKS="$PWD/.cache/wheels" make install PYTHON=.venv/bin
 Available commands (override `CONFIG` to select an existing configuration):
 
 - `make surfaces`: cleaned quotes, calibrated smiles and arbitrage diagnostics.
+- `make data`: stream historical inputs into the configured cache and publish
+  data-quality and cross-source checks; see [data conventions](docs/data_layer.md).
+  `DATA_ARGS='--stage ingest'` stops after raw normalized caches.
 - `make pca`: surface construction plus PCA, without forecasting.
 - `make run`: the full existing surface/forecast diagnostic pipeline.
 - `make horserace`: the daily-return HAR/GARCH comparison;

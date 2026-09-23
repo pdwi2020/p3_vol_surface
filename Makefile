@@ -2,6 +2,7 @@ PYTHON ?= python3
 CONFIG ?= configs/p3_config.yaml
 ROUGH_OUTPUT ?= results/rough_vol
 HORSERACE_ARGS ?=
+DATA_ARGS ?=
 
 export OPENBLAS_NUM_THREADS = 1
 export OMP_NUM_THREADS = 1
@@ -12,7 +13,7 @@ export MPLBACKEND = Agg
 export MPLCONFIGDIR ?= .cache/matplotlib
 export XDG_CACHE_HOME ?= .cache
 
-.PHONY: install test lint surfaces pca vrp horserace rough research figures clean run backtest download snapshot-today
+.PHONY: install test lint data surfaces pca vrp horserace rough research figures clean run backtest download snapshot-today
 
 install:
 	"$(PYTHON)" -m pip install -e '.[dev]'
@@ -22,6 +23,9 @@ test:
 
 lint:
 	"$(PYTHON)" -m ruff check src scripts tests
+
+data:
+	"$(PYTHON)" -m p3.data.build --config "$(CONFIG)" $(DATA_ARGS)
 
 surfaces:
 	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)" --stage surfaces
