@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from pathlib import Path
 import os
 import socket
+from pathlib import Path
 
-import pytest
-import yaml
 import numpy as np
 import pandas as pd
+import pytest
+import yaml
 
 from p3.config import load_config
 from p3.implied_vol import black76_price
@@ -30,8 +30,9 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(autouse=True)
 def isolated_environment(monkeypatch, request):
+    lake_test = request.node.get_closest_marker("lake") is not None and request.config.getoption("--run-lake")
     for variable in ("P3_DATA_DIR", "P3_CACHE_DIR", "P3_LAKE_DIR"):
-        if variable != "P3_LAKE_DIR" or not request.config.getoption("--run-lake"):
+        if not lake_test:
             monkeypatch.delenv(variable, raising=False)
     if not request.config.getoption("--run-network"):
         def deny_connection(*args, **kwargs):

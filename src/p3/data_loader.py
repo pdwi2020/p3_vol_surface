@@ -14,7 +14,6 @@ from p3.forward import estimate_forwards
 from p3.implied_vol import filter_otm_quotes
 from p3.svi_calibration import black_scholes_price, svi_total_variance
 
-
 REQUIRED_OPTION_COLUMNS = [
     "date",
     "underlier",

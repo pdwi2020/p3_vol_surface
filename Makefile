@@ -1,33 +1,58 @@
-VENV := /Volumes/Crucial X9/alpha_engine/.venv
-PYTHON := $(VENV)/bin/python
-PIP := $(VENV)/bin/pip
-PYTEST := $(VENV)/bin/pytest
+PYTHON ?= python3
+CONFIG ?= configs/p3_config.yaml
+ROUGH_OUTPUT ?= results/rough_vol
+HORSERACE_ARGS ?=
 
-CONFIG ?= /Volumes/Crucial X9/projects/p3_vol_surface/configs/p3_config.yaml
+export OPENBLAS_NUM_THREADS = 1
+export OMP_NUM_THREADS = 1
+export MKL_NUM_THREADS = 1
+export VECLIB_MAXIMUM_THREADS = 1
+export NUMEXPR_NUM_THREADS = 1
+export MPLBACKEND = Agg
+export MPLCONFIGDIR ?= .cache/matplotlib
+export XDG_CACHE_HOME ?= .cache
 
-.PHONY: install download run backtest test notebook clean
+.PHONY: install test lint surfaces pca vrp horserace rough research figures clean run backtest download snapshot-today
 
 install:
-	"$(PIP)" install -e .[dev]
+	"$(PYTHON)" -m pip install -e '.[dev]'
 
-download:
-	"$(PYTHON)" -m p3.data_loader --config "$(CONFIG)"
+test:
+	"$(PYTHON)" -m pytest -q -rs
+
+lint:
+	"$(PYTHON)" -m ruff check src scripts tests
+
+surfaces:
+	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)" --stage surfaces
+
+pca:
+	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)" --stage pca
 
 run:
 	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)"
 
 backtest: run
 
-test:
-	"$(PYTEST)" tests/ -v --cov=src/p3 --cov-report=term-missing
+horserace:
+	"$(PYTHON)" scripts/run_forecast_horserace.py $(HORSERACE_ARGS)
 
-notebook:
-	"$(PYTHON)" -m jupyter notebook
+rough:
+	"$(PYTHON)" -m p3.rough_vol_pipeline --config "$(CONFIG)" --output-dir "$(ROUGH_OUTPUT)"
 
-clean:
-	rm -rf __pycache__ .pytest_cache .coverage
+vrp research:
+	@printf '%s\n' '{"status":"unavailable","target":"$@","requires":"historical-data research workflow"}'
+	@exit 2
 
-.PHONY: snapshot-today
+figures:
+	"$(PYTHON)" scripts/render_readme_figures.py
+
+download:
+	"$(PYTHON)" -m p3.data_loader --config "$(CONFIG)"
 
 snapshot-today:
 	"$(PYTHON)" scripts/daily_spy_snapshot.py --config "$(CONFIG)"
+
+clean:
+	rm -rf .pytest_cache .ruff_cache build dist
+	rm -f .coverage

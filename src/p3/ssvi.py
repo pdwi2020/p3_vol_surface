@@ -21,7 +21,6 @@ from sklearn.isotonic import IsotonicRegression
 
 from p3.svi_calibration import SVICalibrator, svi_total_variance
 
-
 PhiForm = Literal["power_law", "heston_like"]
 RawSVIParams: TypeAlias = dict[str, float]
 

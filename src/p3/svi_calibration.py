@@ -12,7 +12,6 @@ from scipy.stats import norm
 
 from p3.implied_vol import black76_vega
 
-
 SVI_PARAMETER_NAMES = ("a", "b", "rho", "m", "sigma")
 
 

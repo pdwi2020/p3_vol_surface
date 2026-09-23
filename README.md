@@ -1,6 +1,7 @@
 # P3 — Volatility Surface Dynamics
 
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/pdwi2020/p3_vol_surface/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/pdwi2020/p3_vol_surface/actions/workflows/ci.yml)
 
 Research question: **What drives SPY's implied-volatility surface, and does
 implied volatility forecast realized volatility beyond HAR-type models?**
@@ -112,9 +113,45 @@ The daily-return horserace reads `<data>/real/snapshots/spot_history.csv`
 unless `--spot-csv` is supplied.
 
 ```bash
-python -m pip install -e '.[dev]'
-PYTHONPATH=src python -m pytest -q
+python3 -m venv .venv
+make install PYTHON=.venv/bin/python
+make lint PYTHON=.venv/bin/python
+make test PYTHON=.venv/bin/python
 ```
+
+Python 3.11 and 3.12 are the CI matrix. Dependencies are installed before
+offline tests run; the tests themselves need no network, external drive,
+or market data. Network and historical-data tests are opt-in with
+`--run-network` and `--run-lake`; the latter also requires `P3_LAKE_DIR`.
+Ordinary tests clear external data-path settings and reject socket connections.
+The Makefile limits numerical libraries to one thread by default.
+
+For a fully offline installation, first prepare wheels on a connected machine
+with the same Python version and platform:
+
+```bash
+python -m pip wheel --wheel-dir .cache/wheels '.[dev]' 'setuptools>=68' wheel
+PIP_NO_INDEX=1 PIP_FIND_LINKS="$PWD/.cache/wheels" make install PYTHON=.venv/bin/python
+```
+
+Available commands (override `CONFIG` to select an existing configuration):
+
+- `make surfaces`: cleaned quotes, calibrated smiles and arbitrage diagnostics.
+- `make pca`: surface construction plus PCA, without forecasting.
+- `make run`: the full existing surface/forecast diagnostic pipeline.
+- `make horserace`: the daily-return HAR/GARCH comparison;
+  `HORSERACE_ARGS` passes script options.
+- `make rough`: the rough-volatility prototype, requiring its local inputs.
+- `make figures`: figures from saved results; missing inputs are errors.
+- `make vrp` and `make research`: reserved for the historical-data research
+  workflow; they currently exit nonzero with an explicit unavailable status.
+- `make clean`: remove build and test-tool artifacts; preserve data, research
+  caches, virtual environments and results.
+
+Only named small tables/JSON files and figure formats under `results/published/`
+are eligible for new tracking. Raw inputs, parquet caches and other new result
+directories remain ignored. The two historical figures already tracked are
+retained until their replacements are available.
 
 The synthetic fixture is used by offline tests. Real-data commands require
 their own local input files. For the saved daily-return comparison:

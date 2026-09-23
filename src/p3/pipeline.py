@@ -7,9 +7,6 @@ import json
 from pathlib import Path
 
 import matplotlib
-
-matplotlib.use("Agg")
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -22,6 +19,8 @@ from p3.no_arb_checks import butterfly_check, calendar_check
 from p3.ssvi import fit_ssvi_surface, ssvi_to_raw_svi_slice
 from p3.surface_pca import SurfacePCA
 from p3.svi_calibration import SVICalibrator, svi_total_variance
+
+matplotlib.use("Agg")
 
 
 def _write_json(payload: dict[str, object], path: Path) -> None:
@@ -247,7 +246,9 @@ def _write_alpha_trace(config: P3Config, summary: dict[str, object]) -> None:
     _write_json(blueprint, config.paths.alpha_trace_dir / "blueprint.json")
 
 
-def run(config_path: str | Path | None = None) -> dict[str, object]:
+def run(config_path: str | Path | None = None, *, stage: str = "full") -> dict[str, object]:
+    if stage not in {"surfaces", "pca", "full"}:
+        raise ValueError("stage must be surfaces, pca or full")
     config = load_config(config_path)
     run_dir = ensure_run_directories(config)
 
@@ -270,6 +271,22 @@ def run(config_path: str | Path | None = None) -> dict[str, object]:
     calendar_checks.to_csv(run_dir / "no_arb_calendar_checks.csv", index=False)
     _write_json(no_arb_summary, run_dir / "no_arb_summary.json")
 
+    summary = {
+        "run_name": config.run_name,
+        "data_mode": config.data_mode,
+        "underlier": config.market.underlier,
+        "stage": stage,
+        "n_option_rows": int(len(option_panel)),
+        "n_surface_dates": int(calibrations["date"].nunique()),
+        "n_calibrated_smiles": int(len(calibrations)),
+        "no_arb": no_arb_summary,
+        "results_dir": str(run_dir),
+    }
+    if stage == "surfaces":
+        _write_json(summary, run_dir / "surfaces_summary.json")
+        print(json.dumps(summary))
+        return summary
+
     surface_pca = SurfacePCA(
         tenors_days=config.grid.tenors_days,
         log_moneyness=config.grid.log_moneyness,
@@ -281,19 +298,22 @@ def run(config_path: str | Path | None = None) -> dict[str, object]:
     scores.to_csv(run_dir / "pca_scores.csv")
     surface_pca.loadings().to_csv(run_dir / "pca_loadings.csv")
 
+    synthetic = config.data_mode == "synthetic_fixture"
+    _plot_explained_variance(surface_pca, run_dir / "pca_explained_variance.png", synthetic=synthetic)
+    summary["pca_explained_variance_ratio"] = [float(value) for value in surface_pca.explained_variance_ratio()]
+    if stage == "pca":
+        _write_json(summary, run_dir / "pca_summary.json")
+        print(json.dumps(summary))
+        return summary
+
     forecast_metrics, varswap_proxy, best_model = _forecast_models(config, surfaces, surface_pca, scores, spot_series)
     forecast_metrics.to_csv(run_dir / "forecast_metrics.csv", index=False)
     varswap_proxy.to_csv(run_dir / "variance_swap_proxy.csv", index=False)
 
-    synthetic = config.data_mode == "synthetic_fixture"
-    _plot_explained_variance(surface_pca, run_dir / "pca_explained_variance.png", synthetic=synthetic)
     _plot_varswap_proxy(varswap_proxy, run_dir / "variance_swap_proxy.png", synthetic=synthetic)
 
     summary = {
-        "run_name": config.run_name,
-        "data_mode": config.data_mode,
-        "underlier": config.market.underlier,
-        "n_option_rows": int(len(option_panel)),
+        **summary,
         "n_surface_dates": int(len(surfaces)),
         "n_calibrated_smiles": int(len(calibrations)),
         "no_arb": no_arb_summary,
@@ -317,12 +337,13 @@ def run(config_path: str | Path | None = None) -> dict[str, object]:
     return summary
 
 
-def main(config_path: str | Path | None = None) -> dict[str, object]:
-    return run(config_path)
+def main(config_path: str | Path | None = None, *, stage: str = "full") -> dict[str, object]:
+    return run(config_path, stage=stage)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=None)
+    parser.add_argument("--stage", choices=["surfaces", "pca", "full"], default="full")
     args = parser.parse_args()
-    main(args.config)
+    main(args.config, stage=args.stage)

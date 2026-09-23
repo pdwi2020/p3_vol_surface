@@ -3,11 +3,17 @@ from __future__ import annotations
 import sys
 import types
 
+import numpy as np
 import pandas as pd
 import pytest
-import numpy as np
 
-from p3.data_loader import REQUIRED_OPTION_COLUMNS, download_live_snapshot, load_synthetic_fixture, load_snapshot_cache, normalise_option_panel
+from p3.data_loader import (
+    REQUIRED_OPTION_COLUMNS,
+    download_live_snapshot,
+    load_snapshot_cache,
+    load_synthetic_fixture,
+    normalise_option_panel,
+)
 
 
 def test_single_quote_without_parity_is_rejected(base_config):

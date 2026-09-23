@@ -17,7 +17,6 @@ from zoneinfo import ZoneInfo
 from p3.config import P3Config
 from p3.data_loader import download_live_snapshot
 
-
 _BACKOFF_SECONDS = (2, 4, 8, 16, 32)
 _NEW_YORK_TZ = ZoneInfo("America/New_York")
 

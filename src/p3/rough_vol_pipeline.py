@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -150,3 +151,17 @@ def run_rbergomi_pipeline(config, output_dir: str | Path) -> dict[str, object]:
     output_path = output_root / "rough_vol_forecast_comparison.json"
     output_path.write_text(json.dumps(payload, indent=2, default=str))
     return payload
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default=None)
+    parser.add_argument("--output-dir", type=Path, default=None)
+    args = parser.parse_args(argv)
+    config = load_config(args.config)
+    output_dir = args.output_dir if args.output_dir is not None else config.results_path("rough_vol")
+    print(json.dumps(run_rbergomi_pipeline(config, output_dir)))
+
+
+if __name__ == "__main__":
+    main()

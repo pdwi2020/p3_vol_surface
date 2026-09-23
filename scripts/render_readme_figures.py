@@ -5,20 +5,21 @@ import csv
 import json
 import math
 import os
-import tempfile
 from pathlib import Path
+
+from p3.config import load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "results" / "readme_figures"
-CACHE_DIR = Path(tempfile.gettempdir()) / "p3_readme_figures_matplotlib"
+CACHE_DIR = load_config().paths.cache_dir / "readme_figures"
 os.environ.setdefault("MPLCONFIGDIR", str(CACHE_DIR / "mplconfig"))
 os.environ.setdefault("XDG_CACHE_HOME", str(CACHE_DIR / "cache"))
 
-import matplotlib
+import matplotlib  # noqa: E402 - configure local font caches before import
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter, PercentFormatter
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import FuncFormatter, PercentFormatter  # noqa: E402
 
 
 def svi_total_variance(log_moneyness: float, params: dict[str, float]) -> float:

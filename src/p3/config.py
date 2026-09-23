@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date
 import os
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
