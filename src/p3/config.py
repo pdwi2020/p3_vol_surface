@@ -32,6 +32,21 @@ class MarketConfig(BaseModel):
     max_snapshot_expiries: int = 6
 
 
+class QuoteFilterConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_relative_spread: float = Field(default=0.5, gt=0)
+    min_dte: int = Field(default=7, ge=1)
+    max_dte: int = Field(default=730, ge=7)
+    vega_floor: float = Field(default=1e-6, ge=0)
+
+    @model_validator(mode="after")
+    def _ordered_maturities(self):
+        if self.max_dte < self.min_dte:
+            raise ValueError("max_dte must be at least min_dte")
+        return self
+
+
 class GridConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +117,7 @@ class P3Config(BaseModel):
     data_mode: Literal["synthetic_fixture", "snapshot_cache"] = "snapshot_cache"
     paths: PathsConfig = Field(default_factory=PathsConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
+    quote_filters: QuoteFilterConfig = Field(default_factory=QuoteFilterConfig)
     grid: GridConfig = Field(default_factory=GridConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
     forecast: ForecastConfig = Field(default_factory=ForecastConfig)

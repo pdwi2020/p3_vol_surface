@@ -234,30 +234,11 @@ def _plot_varswap_proxy(varswap_df: pd.DataFrame, output_path: Path, *, syntheti
 
 
 def _write_alpha_trace(config: P3Config, summary: dict[str, object]) -> None:
-    blueprint = {
-        "project": "P3 Vol Surface Forecasting MVP",
-        "run_name": config.run_name,
-        "references": [
-            "Jim Gatheral, The Volatility Surface",
-            "Rama Cont and Jose da Fonseca, Dynamics of implied volatility surfaces",
-        ],
-        "surface_representation": "Aligned total-variance grid over tenor x log-moneyness, then PCA on surface changes.",
-        "forward_proxy": "Forward is proxied as spot * exp((r-q) * ttm), with config defaults r=q=0 for the MVP.",
-        "variance_proxy": "Signal goes long or short variance based on predicted implied variance versus current implied variance at the target tenor.",
-        "summary": summary,
-    }
+    blueprint = {"run_name": config.run_name, "forward_method": "put_call_parity",
+                 "iv_method": "black76_mid", "summary": summary}
     run_blueprint_path = config.alpha_trace_path("blueprint.json")
     _write_json(blueprint, run_blueprint_path)
     _write_json(blueprint, config.paths.alpha_trace_dir / "blueprint.json")
-    ambiguity_log = """# P3 Ambiguity Log
-
-- Free-data scope: the MVP uses SPY and yfinance snapshot data, not institutional SPX history.
-- Forward proxy: the pipeline defaults to `F = S * exp((r-q) * ttm)` with `r=q=0` unless the config is changed.
-- Surface representation: PCA runs on an aligned tenor x log-moneyness total-variance grid instead of unstable per-expiry parameter vectors.
-- Variance-swap interpretation: the reported PnL is a proxy signal based on implied variance versus realized future variance, not a tradable production variance swap backtest.
-"""
-    config.alpha_trace_path("ambiguity_log.md").write_text(ambiguity_log)
-    (config.paths.alpha_trace_dir / "ambiguity_log.md").write_text(ambiguity_log)
 
 
 def run(config_path: str | Path | None = None) -> dict[str, object]:
@@ -265,6 +246,11 @@ def run(config_path: str | Path | None = None) -> dict[str, object]:
     run_dir = ensure_run_directories(config)
 
     option_panel, spot_series = load_option_panel(config)
+    pd.DataFrame(option_panel.attrs.get("forward_diagnostics", [])).to_csv(run_dir / "forward_diagnostics.csv", index=False)
+    _write_json(option_panel.attrs.get("quote_diagnostics", {}), run_dir / "quote_diagnostics.json")
+    option_panel.attrs.clear()
+    if option_panel.empty:
+        raise ValueError("No quotes passed forward estimation and OTM price filters; inspect quote diagnostics.")
     option_panel.to_csv(run_dir / "cleaned_panel.csv", index=False)
 
     if config.calibration.calibration_method == "ssvi":

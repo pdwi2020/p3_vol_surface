@@ -15,3 +15,5 @@ def test_pipeline_runs_offline_and_writes_outputs(config_path: Path):
     assert (results_dir / "variance_swap_proxy.csv").exists()
     assert (results_dir / "summary.json").exists()
     assert (results_dir / "pca_explained_variance.png").exists()
+    assert (results_dir / "forward_diagnostics.csv").exists()
+    assert (results_dir / "quote_diagnostics.json").exists()

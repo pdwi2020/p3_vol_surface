@@ -114,6 +114,8 @@ class SVICalibrator:
         return float(np.mean(residual**2) + penalty)
 
     def fit_smile(self, smile_df: pd.DataFrame) -> SVIFitResult:
+        smile_df = smile_df.copy()
+        smile_df.attrs.clear()
         if smile_df["log_moneyness"].nunique() < self.min_quotes_per_smile:
             raise ValueError("Not enough unique quotes to calibrate smile.")
 
@@ -142,6 +144,8 @@ class SVICalibrator:
     def fit(self, panel_df: pd.DataFrame) -> pd.DataFrame:
         """Fit SVI on every date/expiry smile in the panel."""
 
+        panel_df = panel_df.copy()
+        panel_df.attrs.clear()
         results: list[dict[str, float | int | str | bool | pd.Timestamp]] = []
         for (date, expiration), smile_df in panel_df.groupby(["date", "expiration"], sort=True):
             smile_df = smile_df.sort_values("log_moneyness").drop_duplicates(subset=["log_moneyness"])

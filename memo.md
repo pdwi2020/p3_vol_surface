@@ -26,6 +26,18 @@ entry does not establish that a daily collection schedule is operating.
 
 ## Surface representation
 
+Both calls and puts are retained for a per-date/expiry parity regression
+`C-P = DF*(F-K)` within 10% of spot. A valid fit needs five distinct paired
+strikes, `0.9 < DF <= 1.001`, and `abs(log(F/S)) < 0.1`. With fewer pairs,
+the previous observed day's valid same-expiry carry and rate may be reused
+for at most four calendar days. Invalid fits are not replaced by spot.
+
+Calibration uses OTM quotes only, with European-equivalent Black-76 IV
+solved from the bid/ask midpoint. Vendor IV is retained for comparison.
+Positive bids, noncrossed quotes, a relative spread cap of 0.5, maturities
+of 7–730 days, strict price bounds and a vega floor of 1e-6 are required.
+Maturity is ACT/365. Forward failures and retained quote counts are saved.
+
 Raw SVI represents total variance as
 `w(k) = a + b * (rho * (k-m) + sqrt((k-m)^2 + sigma^2))`, with
 `k = log(K/F)`. The existing pipeline aligns fitted smiles to a fixed

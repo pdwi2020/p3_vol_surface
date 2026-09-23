@@ -45,6 +45,8 @@ New synthetic test plots identify themselves in their titles.
 ## Methods and code
 
 - `src/p3/data_loader.py`: snapshot ingestion and the synthetic test fixture.
+- `src/p3/implied_vol.py`: vectorized Black-76 inversion from bid/ask mids.
+- `src/p3/forward.py`: put–call-parity forwards and discount factors.
 - `src/p3/svi_calibration.py`: raw SVI fits in total variance.
 - `src/p3/ssvi.py`: SSVI surface fitting with power-law and Heston-like phi.
 - `src/p3/no_arb_checks.py`: butterfly and calendar diagnostics.
@@ -56,6 +58,27 @@ Raw SVI uses `w(k) = a + b * (rho * (k-m) + sqrt((k-m)^2 + sigma^2))`.
 The current PCA operates on changes in aligned total variance. The variance
 signal is a diagnostic proxy, not a tradable variance-swap replication.
 Heston is background literature; there is no Heston model calibration here.
+
+### Quote construction
+
+For each date and expiry, paired strikes within 10% of spot fit
+`C-P = DF*(F-K)` by least squares. At least five distinct pairs are required.
+Fits must satisfy `0.9 < DF <= 1.001` and `abs(log(F/S)) < 0.1`.
+With too few pairs, the previous observed day's same-expiry carry and rate
+may be reused for at most four calendar days. Fallback estimates cannot
+seed another fallback. Missing or invalid estimates are rejected and counted.
+
+Only puts with `K < F` and calls with `K >= F` enter calibration. IV comes
+from a bracketed Black-76 solver on `(bid+ask)/2`; vendor IV remains a
+comparison column. The filters require positive bids, noncrossed quotes,
+relative spread at most 0.5, DTE from 7 through 730, strict price bounds,
+and vega at least 1e-6. These thresholds live in `quote_filters`.
+Maturity uses ACT/365, `k = log(K/F)`, and `w = IV²*T`.
+
+Raw snapshot caches retain calls and puts so parity can be refitted on load.
+Each pipeline run writes `forward_diagnostics.csv` and `quote_diagnostics.json`.
+SPY early-exercise effects remain a limitation of these European-equivalent
+IVs and parity estimates, including on out-of-the-money quotes.
 
 ## Local verification
 
@@ -93,8 +116,8 @@ insufficient for surface PCA or out-of-sample surface forecasting.
 Raw market data are local and excluded from Git. Presence of a source does
 not establish that it has passed data-quality validation. SPY options are
 American: early exercise and dividends can affect put–call parity and
-European-model implied volatility. Real surfaces require quote filtering,
-price-derived IV and forward estimation before research claims are made.
+European-model implied volatility. Historical coverage and quote-quality
+validation remain prerequisites for empirical research claims.
 
 ## References
 

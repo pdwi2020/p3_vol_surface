@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 
 from p3.config import P3Config, load_config
+from p3.forward import estimate_forwards
+from p3.implied_vol import filter_otm_quotes
 from p3.svi_calibration import black_scholes_price, svi_total_variance
 
 
@@ -24,6 +26,12 @@ REQUIRED_OPTION_COLUMNS = [
     "ask",
     "mid",
     "implied_vol",
+    "vendor_iv",
+    "discount_factor",
+    "vega",
+    "relative_spread",
+    "total_variance",
+    "forward_status",
     "spot",
     "forward",
     "log_moneyness",
@@ -39,11 +47,10 @@ def _forward_proxy(spot: pd.Series | np.ndarray, ttm: pd.Series | np.ndarray, co
     return np.asarray(spot, dtype=float) * np.exp(carry * np.asarray(ttm, dtype=float))
 
 
-def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: str) -> pd.DataFrame:
-    """Normalize raw option quotes into the project-wide schema."""
+def prepare_option_quotes(raw_df: pd.DataFrame, config: P3Config, *, source: str) -> pd.DataFrame:
+    """Canonicalize both sides of a chain before parity fitting or OTM selection."""
 
     rename_map = {
-        "impliedVolatility": "implied_vol",
         "openInterest": "open_interest",
         "optionType": "option_type",
     }
@@ -62,33 +69,17 @@ def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: st
     df["strike"] = pd.to_numeric(df["strike"], errors="coerce")
     df["bid"] = pd.to_numeric(df.get("bid", np.nan), errors="coerce")
     df["ask"] = pd.to_numeric(df.get("ask", np.nan), errors="coerce")
-    df["mid"] = pd.to_numeric(df.get("mid", np.nan), errors="coerce")
-    df["implied_vol"] = pd.to_numeric(df.get("implied_vol", np.nan), errors="coerce")
+    df["mid"] = (df["bid"] + df["ask"]) / 2
+    vendor_column = next((name for name in ("vendor_iv", "impliedVolatility", "implied_vol")
+                          if name in df.columns), None)
+    df["vendor_iv"] = pd.to_numeric(df[vendor_column], errors="coerce") if vendor_column else np.nan
     df["spot"] = pd.to_numeric(df.get("spot", np.nan), errors="coerce")
-    df["volume"] = pd.to_numeric(df.get("volume", 0), errors="coerce").fillna(0).astype(int)
-    df["open_interest"] = pd.to_numeric(df.get("open_interest", 0), errors="coerce").fillna(0).astype(int)
+    for name in ("volume", "open_interest"):
+        values = df[name] if name in df else pd.Series(0, index=df.index)
+        df[name] = pd.to_numeric(values, errors="coerce").replace([np.inf, -np.inf], np.nan).fillna(0).astype(int)
 
     df["dte"] = (df["expiration"] - df["date"]).dt.days
-    if "ttm" in df.columns:
-        df["ttm"] = pd.to_numeric(df["ttm"], errors="coerce")
-        missing_ttm = df["ttm"].isna() | (df["ttm"] <= 0)
-        df.loc[missing_ttm, "ttm"] = df.loc[missing_ttm, "dte"] / 365.0
-    else:
-        df["ttm"] = df["dte"] / 365.0
-
-    if "forward" in df.columns:
-        df["forward"] = pd.to_numeric(df["forward"], errors="coerce")
-        missing_forward = df["forward"].isna() | (df["forward"] <= 0)
-        df.loc[missing_forward, "forward"] = _forward_proxy(df.loc[missing_forward, "spot"], df.loc[missing_forward, "ttm"], config)
-    else:
-        df["forward"] = _forward_proxy(df["spot"], df["ttm"], config)
-
-    missing_mid = df["mid"].isna()
-    df.loc[missing_mid, "mid"] = (df.loc[missing_mid, "bid"] + df.loc[missing_mid, "ask"]) / 2.0
-    if "log_moneyness" in df.columns:
-        df["log_moneyness"] = pd.to_numeric(df["log_moneyness"], errors="coerce")
-    else:
-        df["log_moneyness"] = np.log(np.maximum(df["strike"], 1e-8) / np.maximum(df["forward"], 1e-8))
+    df["ttm"] = df["dte"] / 365.0
     df["source"] = source
 
     mask = (
@@ -97,20 +88,48 @@ def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: st
         & np.isfinite(df["bid"])
         & np.isfinite(df["ask"])
         & np.isfinite(df["mid"])
-        & np.isfinite(df["implied_vol"])
         & np.isfinite(df["spot"])
-        & np.isfinite(df["forward"])
-        & np.isfinite(df["log_moneyness"])
+        & (df["strike"] > 0)
+        & (df["bid"] >= 0)
         & (df["ask"] >= df["bid"])
         & (df["mid"] > 0)
-        & (df["implied_vol"] > 0)
         & (df["spot"] > 0)
-        & (df["forward"] > 0)
         & (df["ttm"] > 0)
         & (df["dte"] > 0)
     )
-    cleaned = df.loc[mask, REQUIRED_OPTION_COLUMNS].copy()
+    columns = ["date", "underlier", "expiration", "dte", "option_type", "strike",
+               "bid", "ask", "mid", "vendor_iv", "spot", "ttm", "volume", "open_interest", "source"]
+    cleaned = df.loc[mask, columns].drop_duplicates(
+        subset=["date", "underlier", "expiration", "option_type", "strike"], keep="last").copy()
     return cleaned.sort_values(["date", "expiration", "option_type", "strike"]).reset_index(drop=True)
+
+
+def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: str) -> pd.DataFrame:
+    """Fit parity on full chains, then solve European-equivalent OTM IVs.
+
+    American SPY exercise premia can affect both estimates. Vendor IVs are
+    retained only for comparison. No supplied forward, IV or mid is trusted.
+    """
+    quotes = prepare_option_quotes(raw_df, config, source=source)
+    if quotes.empty:
+        cleaned = pd.DataFrame(columns=REQUIRED_OPTION_COLUMNS)
+        cleaned.attrs["forward_diagnostics"] = []
+        cleaned.attrs["quote_diagnostics"] = {
+            "input_rows": len(raw_df), "canonical_rows": 0, "kept_rows": 0,
+            "forward_fit_failures": 0,
+        }
+        return cleaned
+    forwards = estimate_forwards(quotes, max_relative_spread=config.quote_filters.max_relative_spread)
+    panel = quotes.merge(forwards, on=["underlier", "date", "expiration"], how="left", validate="many_to_one")
+    cleaned = filter_otm_quotes(panel, **config.quote_filters.model_dump())
+    cleaned = cleaned[REQUIRED_OPTION_COLUMNS].sort_values(
+        ["date", "expiration", "option_type", "strike"]).reset_index(drop=True)
+    cleaned.attrs["forward_diagnostics"] = forwards.to_dict("records")
+    cleaned.attrs["quote_diagnostics"] = {
+        "input_rows": len(raw_df), "canonical_rows": len(quotes), "kept_rows": len(cleaned),
+        "forward_fit_failures": int((~forwards["forward_status"].isin(["parity", "previous_day"])).sum()),
+    }
+    return cleaned
 
 
 def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -120,7 +139,7 @@ def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) 
     rng = np.random.default_rng(config.simulation.seed)
     dates = pd.bdate_range(config.simulation.synthetic_start_date, periods=periods)
     max_tenor = max(config.grid.tenors_days)
-    k_grid = np.asarray(config.grid.log_moneyness, dtype=float)
+    k_grid = np.unique(np.r_[config.grid.log_moneyness, np.log(np.linspace(0.92, 1.08, 7))])
 
     level = np.zeros(periods, dtype=float)
     skew = np.zeros(periods, dtype=float)
@@ -158,8 +177,10 @@ def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) 
             vols = np.sqrt(total_variance / ttm)
             strikes = forward * np.exp(k_grid)
             for option_type in ("call", "put"):
-                mid_prices = black_scholes_price(forward=forward, strike=strikes, ttm=ttm, vol=vols, option_type=option_type)
-                spread = np.maximum(0.05, 0.025 * np.maximum(mid_prices, 0.25))
+                mid_prices = black_scholes_price(forward=forward, strike=strikes, ttm=ttm, vol=vols,
+                                                option_type=option_type,
+                                                discount_factor=np.exp(-config.market.risk_free_rate * ttm))
+                spread = np.minimum(np.maximum(0.01, 0.025 * mid_prices), 0.2 * mid_prices)
                 for strike, log_moneyness, iv, mid_price, bid_ask_spread in zip(
                     strikes,
                     k_grid,
@@ -174,8 +195,8 @@ def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) 
                             "underlier": "SYN",
                             "expiration": expiration,
                             "option_type": option_type,
-                            "strike": round(float(strike), 4),
-                            "bid": max(float(mid_price - bid_ask_spread / 2.0), 0.01),
+                            "strike": float(strike),
+                            "bid": float(mid_price - bid_ask_spread / 2.0),
                             "ask": float(mid_price + bid_ask_spread / 2.0),
                             "mid": float(mid_price),
                             "implied_vol": float(iv),
@@ -190,9 +211,9 @@ def generate_synthetic_fixture(config: P3Config, *, n_dates: int | None = None) 
                     )
 
     panel = pd.DataFrame(rows)
-    normalized = normalise_option_panel(panel, config, source="synthetic")
-    spot_df = normalized[["date", "spot"]].drop_duplicates().sort_values("date").reset_index(drop=True)
-    return normalized, spot_df
+    quotes = prepare_option_quotes(panel, config, source="synthetic")
+    spot_df = quotes[["date", "spot"]].drop_duplicates().sort_values("date").reset_index(drop=True)
+    return quotes, spot_df
 
 
 def write_synthetic_fixture(config: P3Config) -> Path:
@@ -312,18 +333,20 @@ def download_live_snapshot(config: P3Config) -> dict[str, object]:
     if not option_frames:
         raise RuntimeError(f"No option chain rows returned for {config.market.underlier}.")
 
-    normalized = normalise_option_panel(pd.concat(option_frames, ignore_index=True), config, source="snapshot_cache")
+    raw_quotes = prepare_option_quotes(pd.concat(option_frames, ignore_index=True), config, source="snapshot_cache")
     snapshot_path = root / f"snapshot_{latest_date.strftime('%Y%m%d')}.csv"
-    normalized.to_csv(snapshot_path, index=False)
+    raw_quotes.to_csv(snapshot_path, index=False)
 
     history_path = root / "options_snapshot_history.csv"
     if history_path.exists():
         existing = pd.read_csv(history_path)
-        combined = pd.concat([existing, normalized], ignore_index=True)
+        combined = pd.concat([existing, raw_quotes], ignore_index=True)
         combined = combined.drop_duplicates(subset=["date", "expiration", "option_type", "strike"], keep="last")
     else:
-        combined = normalized
+        combined = raw_quotes
+    combined = prepare_option_quotes(combined, config, source="snapshot_cache")
     combined.to_csv(history_path, index=False)
+    normalized = normalise_option_panel(combined, config, source="snapshot_cache")
 
     spot_cache = spot_history[["date", "spot"]].dropna().copy()
     spot_cache["source"] = "yfinance"
@@ -335,9 +358,10 @@ def download_live_snapshot(config: P3Config) -> dict[str, object]:
         "cache_dir": str(root),
         "snapshot_date": latest_date.strftime("%Y-%m-%d"),
         "n_expiries": len(expirations),
-        "n_rows": int(len(normalized)),
+        "n_rows": int(normalized["date"].eq(latest_date).sum()),
+        "raw_rows": int(len(raw_quotes)),
         "spot": latest_spot,
-        "forward_proxy": "spot * exp((r-q) * ttm), with config defaults r=q=0 in the MVP",
+        "forward_method": "put_call_parity",
         "aux_messages": aux_messages,
     }
 
