@@ -69,6 +69,8 @@ class CalibrationConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     calibration_method: Literal["svi", "ssvi"] = "svi"
+    weighting: Literal["vega", "inverse_spread"] = "vega"
+    spread_floor: float = Field(default=1e-6, gt=0)
     phi_form: Literal["power_law", "heston_like"] = "power_law"
     ssvi_init_params: SSVIInitParamsConfig = Field(default_factory=SSVIInitParamsConfig)
     min_quotes_per_smile: int = Field(default=7, ge=5)

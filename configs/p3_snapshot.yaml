@@ -28,6 +28,8 @@ grid:
   - 0.18
   - 0.25
 calibration:
+  weighting: vega
+  spread_floor: 0.000001
   calibration_method: svi
   phi_form: power_law
   ssvi_init_params:

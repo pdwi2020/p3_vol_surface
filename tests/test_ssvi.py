@@ -109,16 +109,17 @@ def _calendar_frame(panel: pd.DataFrame, params: SSVIParams) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def test_ssvi_round_trip(base_config):
+@pytest.mark.parametrize("weighting", ["vega", "inverse_spread"])
+def test_ssvi_round_trip(base_config, weighting):
     true_params = SSVIParams(
         theta_t={21 / 365.0: 0.018, 42 / 365.0: 0.023, 63 / 365.0: 0.0275, 84 / 365.0: 0.031},
         rho=-0.45,
         phi_form="power_law",
         phi_params={"eta": 0.75, "gamma": 0.22},
     )
-    panel = _synthetic_ssvi_panel(true_params)
+    panel = _synthetic_ssvi_panel(true_params).assign(bid=10.0, ask=10.1)
 
-    fit = fit_ssvi_surface(panel, **_fit_kwargs(base_config, maxiter=400))
+    fit = fit_ssvi_surface(panel, weighting=weighting, **_fit_kwargs(base_config, maxiter=400))
 
     assert fit.success is True
     assert fit.rmse < 5e-4

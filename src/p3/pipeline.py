@@ -28,8 +28,8 @@ def _write_json(payload: dict[str, object], path: Path) -> None:
     path.write_text(json.dumps(payload, indent=2, default=str))
 
 
-def _evaluate_no_arb(calibration_df: pd.DataFrame, log_moneyness_grid: list[float]) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float]]:
-    dense_grid = np.linspace(min(log_moneyness_grid) - 0.05, max(log_moneyness_grid) + 0.05, 81)
+def _evaluate_no_arb(calibration_df: pd.DataFrame, log_moneyness_grid: list[float]) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float | int]]:
+    dense_grid = np.linspace(min(-2.0, min(log_moneyness_grid)), max(2.0, max(log_moneyness_grid)), 801)
     smile_rows = []
     for _, row in calibration_df.iterrows():
         butterfly = butterfly_check(row, forward=float(row["forward"]), ttm=float(row["ttm"]), k_grid=dense_grid)
@@ -59,6 +59,8 @@ def _calibrate_svi_panel(config: P3Config, option_panel: pd.DataFrame) -> pd.Dat
         optimizer=config.calibration.optimizer,
         min_quotes_per_smile=config.calibration.min_quotes_per_smile,
         maxiter=config.calibration.maxiter,
+        weighting=config.calibration.weighting,
+        spread_floor=config.calibration.spread_floor,
     )
     return calibrator.fit(option_panel)
 
@@ -75,6 +77,8 @@ def _calibrate_ssvi_panel(config: P3Config, option_panel: pd.DataFrame) -> pd.Da
             optimizer=config.calibration.optimizer,
             min_quotes_per_smile=config.calibration.min_quotes_per_smile,
             maxiter=config.calibration.maxiter,
+            weighting=config.calibration.weighting,
+            spread_floor=config.calibration.spread_floor,
         )
         for expiration, smile_df in date_df.groupby("expiration", sort=True):
             smile = smile_df.sort_values("log_moneyness").drop_duplicates(subset=["log_moneyness"])
@@ -88,6 +92,8 @@ def _calibrate_ssvi_panel(config: P3Config, option_panel: pd.DataFrame) -> pd.Da
                 "ttm": float(smile["ttm"].iloc[0]),
                 "spot": float(smile["spot"].iloc[0]),
                 "forward": float(smile["forward"].iloc[0]),
+                "discount_factor": float(smile["discount_factor"].iloc[0]) if "discount_factor" in smile else 1.0,
+                "weighting": config.calibration.weighting,
                 "quote_count": int(len(smile)),
                 "fit_success": fit.success,
                 "fit_rmse": float(np.sqrt(np.mean(np.square(fitted_total_variance - target_total_variance)))),

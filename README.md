@@ -80,6 +80,22 @@ Each pipeline run writes `forward_diagnostics.csv` and `quote_diagnostics.json`.
 SPY early-exercise effects remain a limitation of these European-equivalent
 IVs and parity estimates, including on out-of-the-money quotes.
 
+### Calibration and arbitrage diagnostics
+
+SVI and SSVI minimize squared total-variance residuals with mean-one weights.
+`calibration.weighting` selects `vega` (the default) or `inverse_spread`
+(`1 / max(ask-bid, spread_floor)²`). The default spread floor is 1e-6.
+Reported fit RMSE remains unweighted; the objective records the weighted loss
+plus any parameter penalties. The calibration table records the weighting mode.
+
+Butterfly diagnostics evaluate Gatheral's analytic `g(k)` using exact SVI
+derivatives on 801 points spanning at least `[-2, 2]`. They also check positive
+total variance and admissible wing slopes. Calendar diagnostics compare total
+variance across adjacent maturities and explicitly include `theta(T) = w(0,T)`.
+The output tables and summary report failed-smile/date counts, grid-point
+violations and ATM theta violations. Passing a finite grid is a diagnostic,
+not a proof that every strike and maturity is arbitrage-free.
+
 ## Local verification
 
 ```bash

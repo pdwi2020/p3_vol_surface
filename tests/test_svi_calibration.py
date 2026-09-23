@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from p3.data_loader import load_synthetic_fixture
-from p3.svi_calibration import SVICalibrator, svi_total_variance
+from p3.svi_calibration import SVICalibrator, svi_derivatives, svi_total_variance
 
 
 def _synthetic_smile(params: dict[str, float], *, ttm: float = 30 / 365.0) -> pd.DataFrame:
@@ -52,3 +53,51 @@ def test_svi_fit_panel_returns_expected_smiles(base_config):
     calibration = calibrator.fit(subset)
     assert len(calibration) == len(subset_dates) * len(base_config.grid.tenors_days)
     assert calibration["fit_success"].all()
+
+
+def test_analytic_svi_derivatives_match_finite_differences():
+    params = {"a": 0.01, "b": 0.08, "rho": -0.4, "m": -0.01, "sigma": 0.16}
+    k = np.linspace(-0.5, 0.5, 31)
+    step = 1e-4
+    first, second = svi_derivatives(k, params)
+    above, at, below = [svi_total_variance(k + dx, params) for dx in [step, 0, -step]]
+    np.testing.assert_allclose(first, (above-below)/(2*step), atol=1e-8)
+    np.testing.assert_allclose(second, (above-2*at+below)/step**2, atol=1e-7)
+
+
+def test_vega_weights_emphasize_atm_information(base_config):
+    smile = _synthetic_smile({"a": 0.01, "b": 0.001, "rho": 0, "m": 0, "sigma": 0.2})
+    smile["implied_vol"] = 0.25
+    weights = SVICalibrator(bounds=base_config.calibration.bounds).quote_weights(smile)
+    assert weights.mean() == pytest.approx(1)
+    assert weights[4] > weights[0] and weights[4] > weights[-1]
+
+
+def test_inverse_spread_fit_reduces_wide_quote_outlier_influence(base_config):
+    params = {"a": 0.012, "b": 0.04, "rho": -0.4, "m": -0.01, "sigma": 0.16}
+    clean = _synthetic_smile(params, ttm=0.5)
+    noisy = clean.copy()
+    noisy.loc[noisy.index[-1], "implied_vol"] += 0.4
+    noisy["bid"], noisy["ask"] = 10.0, 10.1
+    calibrator = SVICalibrator(bounds=base_config.calibration.bounds, weighting="inverse_spread", maxiter=800)
+    equal_fit = calibrator.fit_smile(noisy)
+    noisy.loc[noisy.index[-1], "ask"] = 20.0
+    weighted_fit = calibrator.fit_smile(noisy)
+    target = clean.implied_vol.to_numpy()**2 * 0.5
+    errors = [np.mean((svi_total_variance(clean.log_moneyness.to_numpy(), fit.params)-target)**2)
+              for fit in (equal_fit, weighted_fit)]
+    assert weighted_fit.success
+    assert errors[1] < errors[0] / 5
+
+
+def test_invalid_weights_fail_explicitly(base_config):
+    smile = _synthetic_smile({"a": 0.01, "b": 0.01, "rho": 0, "m": 0, "sigma": 0.2})
+    with pytest.raises(ValueError, match="weighting"):
+        SVICalibrator(bounds=base_config.calibration.bounds, weighting="unknown")
+    calibrator = SVICalibrator(bounds=base_config.calibration.bounds, weighting="inverse_spread")
+    with pytest.raises(ValueError, match="bid and ask"):
+        calibrator.fit_smile(smile)
+    with pytest.raises(ValueError, match="spreads"):
+        calibrator.fit_smile(smile.assign(bid=2, ask=1))
+    with pytest.raises(ValueError, match="finite quotes"):
+        calibrator.fit_smile(smile.assign(implied_vol=np.nan))

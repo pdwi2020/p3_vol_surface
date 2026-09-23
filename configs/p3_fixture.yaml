@@ -19,6 +19,8 @@ grid:
   log_moneyness: [-0.25, -0.18, -0.12, -0.06, 0.0, 0.06, 0.12, 0.18, 0.25]
 
 calibration:
+  weighting: vega
+  spread_floor: 0.000001
   calibration_method: ssvi
   phi_form: power_law
   ssvi_init_params:

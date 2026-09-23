@@ -156,12 +156,16 @@ def _surface_theta_seed(
     optimizer: str,
     min_quotes_per_smile: int,
     maxiter: int,
+    weighting: str = "vega",
+    spread_floor: float = 1e-6,
 ) -> tuple[dict[float, float], pd.DataFrame]:
     calibrator = SVICalibrator(
         bounds=bounds,
         optimizer=optimizer,
         min_quotes_per_smile=min_quotes_per_smile,
         maxiter=maxiter,
+        weighting=weighting,
+        spread_floor=spread_floor,
     )
     rows: list[dict[str, float | bool | pd.Timestamp]] = []
     for expiration, smile_df in panel.groupby("expiration", sort=True):
@@ -250,6 +254,7 @@ def _objective(
     log_moneyness: np.ndarray,
     maturities: np.ndarray,
     target_total_variance: np.ndarray,
+    weights: np.ndarray,
 ) -> float:
     rho, phi_params = _vector_to_phi_params(vector, phi_form)
     params = SSVIParams(theta_t=dict(theta_t), rho=rho, phi_form=phi_form, phi_params=phi_params)
@@ -259,7 +264,7 @@ def _objective(
     if np.any(~np.isfinite(fitted)) or np.any(fitted <= 0):
         penalty += 1_000.0
     penalty += _butterfly_penalty(theta_t, rho, phi_form, phi_params)
-    return float(np.mean(np.square(residual)) + penalty)
+    return float(np.mean(weights * np.square(residual)) + penalty)
 
 
 def _validate_surface_panel(panel: pd.DataFrame) -> pd.DataFrame:
@@ -268,6 +273,7 @@ def _validate_surface_panel(panel: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"SSVI calibration panel is missing required columns: {', '.join(missing)}")
     surface = panel.copy()
+    surface.attrs.clear()
     surface["date"] = pd.to_datetime(surface["date"]).dt.tz_localize(None).dt.normalize()
     surface["expiration"] = pd.to_datetime(surface["expiration"]).dt.tz_localize(None).dt.normalize()
     if surface["date"].nunique() != 1:
@@ -286,6 +292,8 @@ def fit_ssvi_surface(
     optimizer: str = "SLSQP",
     min_quotes_per_smile: int = 7,
     maxiter: int = 400,
+    weighting: str = "vega",
+    spread_floor: float = 1e-6,
 ) -> SSVIFitResult:
     """Calibrate an SSVI surface on a single-date option panel."""
 
@@ -305,12 +313,16 @@ def fit_ssvi_surface(
         optimizer=optimizer,
         min_quotes_per_smile=min_quotes_per_smile,
         maxiter=maxiter,
+        weighting=weighting,
+        spread_floor=spread_floor,
     )
     theta_seed = _project_theta_term_structure(theta_seed_raw)
 
     target_total_variance = np.square(surface["implied_vol"].to_numpy(dtype=float)) * surface["ttm"].to_numpy(dtype=float)
     log_moneyness = surface["log_moneyness"].to_numpy(dtype=float)
     maturities = surface["ttm"].to_numpy(dtype=float)
+    weights = SVICalibrator(bounds=inner_bounds, weighting=weighting,
+                            spread_floor=spread_floor).quote_weights(surface)
 
     initial_vector = _estimate_initial_vector(theta_seed, slice_seed, phi_form=phi_form, init_params=init_guess)
     optimization: OptimizeResult = minimize(
@@ -321,6 +333,7 @@ def fit_ssvi_surface(
             log_moneyness=log_moneyness,
             maturities=maturities,
             target_total_variance=target_total_variance,
+            weights=weights,
         ),
         x0=initial_vector,
         method=optimizer,
@@ -351,6 +364,8 @@ def calibrate_ssvi(
     optimizer: str = "SLSQP",
     min_quotes_per_smile: int = 7,
     maxiter: int = 400,
+    weighting: str = "vega",
+    spread_floor: float = 1e-6,
 ) -> SSVIParams:
     """Calibrate SSVI parameters and return the fitted surface parameters."""
 
@@ -362,6 +377,8 @@ def calibrate_ssvi(
         optimizer=optimizer,
         min_quotes_per_smile=min_quotes_per_smile,
         maxiter=maxiter,
+        weighting=weighting,
+        spread_floor=spread_floor,
     ).params
 
 
