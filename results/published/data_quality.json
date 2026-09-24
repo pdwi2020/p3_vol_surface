@@ -1,0 +1,302 @@
+{
+  "minimum_quotes_per_usable_expiry": 7,
+  "quality": {
+    "kaggle_iv_2019": {
+      "canonical_rows": 1656533,
+      "dates": 251,
+      "days_below_five_usable_expiries": 0,
+      "duplicate_quote_rows": 0,
+      "first_date": "2019-01-02",
+      "forward_fit_failures": 5226,
+      "forward_status_counts": {
+        "invalid_fit": 5226,
+        "parity": 2273
+      },
+      "input_rows": 1689059,
+      "kept_rows": 227509,
+      "last_date": "2019-12-31",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "minute_rth_close": 251
+      },
+      "usable_expiries": 2273,
+      "year": 2019
+    },
+    "kaggle_iv_2020": {
+      "canonical_rows": 2305634,
+      "dates": 252,
+      "days_below_five_usable_expiries": 22,
+      "duplicate_quote_rows": 9282,
+      "first_date": "2020-01-02",
+      "forward_fit_failures": 4644,
+      "forward_status_counts": {
+        "insufficient_pairs": 1,
+        "invalid_fit": 4643,
+        "parity": 3193,
+        "previous_day": 1
+      },
+      "input_rows": 2355398,
+      "kept_rows": 319662,
+      "last_date": "2020-12-31",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "minute_rth_close": 252
+      },
+      "usable_expiries": 3194,
+      "year": 2020
+    },
+    "kaggle_iv_2021": {
+      "canonical_rows": 2509825,
+      "dates": 252,
+      "days_below_five_usable_expiries": 14,
+      "duplicate_quote_rows": 0,
+      "first_date": "2021-01-04",
+      "forward_fit_failures": 4388,
+      "forward_status_counts": {
+        "invalid_fit": 4388,
+        "parity": 3404
+      },
+      "input_rows": 2555800,
+      "kept_rows": 333210,
+      "last_date": "2021-12-31",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "minute_rth_close": 86,
+        "optionsdx_underlying_last": 166
+      },
+      "usable_expiries": 3404,
+      "year": 2021
+    },
+    "kaggle_iv_2022": {
+      "canonical_rows": 2197023,
+      "dates": 251,
+      "days_below_five_usable_expiries": 0,
+      "duplicate_quote_rows": 0,
+      "first_date": "2022-01-03",
+      "forward_fit_failures": 3617,
+      "forward_status_counts": {
+        "invalid_fit": 3617,
+        "parity": 3389
+      },
+      "input_rows": 2252820,
+      "kept_rows": 359978,
+      "last_date": "2022-12-30",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "optionsdx_underlying_last": 247,
+        "short_expiry_forward_proxy": 4
+      },
+      "usable_expiries": 3389,
+      "year": 2022
+    },
+    "kaggle_iv_2023": {
+      "canonical_rows": 1466774,
+      "dates": 250,
+      "days_below_five_usable_expiries": 178,
+      "duplicate_quote_rows": 0,
+      "first_date": "2023-01-03",
+      "forward_fit_failures": 4031,
+      "forward_status_counts": {
+        "invalid_fit": 4031,
+        "parity": 882
+      },
+      "input_rows": 1943946,
+      "kept_rows": 64272,
+      "last_date": "2023-12-29",
+      "missing_spot_rows": 421716,
+      "spot_reference_days": {
+        "missing": 55,
+        "short_expiry_forward_proxy": 195
+      },
+      "usable_expiries": 882,
+      "year": 2023
+    },
+    "kaggle_iv_2024": {
+      "canonical_rows": 1410554,
+      "dates": 252,
+      "days_below_five_usable_expiries": 246,
+      "duplicate_quote_rows": 0,
+      "first_date": "2024-01-02",
+      "forward_fit_failures": 4199,
+      "forward_status_counts": {
+        "insufficient_pairs": 1,
+        "invalid_fit": 4198,
+        "parity": 406
+      },
+      "input_rows": 2292798,
+      "kept_rows": 48700,
+      "last_date": "2024-12-31",
+      "missing_spot_rows": 838112,
+      "spot_reference_days": {
+        "missing": 94,
+        "short_expiry_forward_proxy": 158
+      },
+      "usable_expiries": 406,
+      "year": 2024
+    },
+    "optionsdx_2020": {
+      "canonical_rows": 2269385,
+      "dates": 250,
+      "days_below_five_usable_expiries": 24,
+      "duplicate_quote_rows": 0,
+      "first_date": "2020-01-02",
+      "forward_fit_failures": 4858,
+      "forward_status_counts": {
+        "insufficient_pairs": 1,
+        "invalid_fit": 4857,
+        "parity": 2919,
+        "previous_day": 1
+      },
+      "input_rows": 2328802,
+      "kept_rows": 290199,
+      "last_date": "2020-12-31",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "optionsdx_underlying_last": 250
+      },
+      "usable_expiries": 2920,
+      "year": 2020
+    },
+    "optionsdx_2021": {
+      "canonical_rows": 2510777,
+      "dates": 252,
+      "days_below_five_usable_expiries": 15,
+      "duplicate_quote_rows": 0,
+      "first_date": "2021-01-04",
+      "forward_fit_failures": 4733,
+      "forward_status_counts": {
+        "invalid_fit": 4733,
+        "parity": 3059
+      },
+      "input_rows": 2555396,
+      "kept_rows": 307132,
+      "last_date": "2021-12-31",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "optionsdx_underlying_last": 252
+      },
+      "usable_expiries": 3059,
+      "year": 2021
+    },
+    "optionsdx_2022": {
+      "canonical_rows": 2237049,
+      "dates": 256,
+      "days_below_five_usable_expiries": 0,
+      "duplicate_quote_rows": 0,
+      "first_date": "2022-01-03",
+      "forward_fit_failures": 3817,
+      "forward_status_counts": {
+        "invalid_fit": 3817,
+        "parity": 3313
+      },
+      "input_rows": 2293960,
+      "kept_rows": 349104,
+      "last_date": "2022-12-30",
+      "missing_spot_rows": 0,
+      "spot_reference_days": {
+        "optionsdx_underlying_last": 256
+      },
+      "usable_expiries": 3313,
+      "year": 2022
+    }
+  },
+  "quote_filters": {
+    "max_dte": 730,
+    "max_relative_spread": 0.5,
+    "min_dte": 7,
+    "vega_floor": 1e-06
+  },
+  "schema_version": 1,
+  "sources": {
+    "kaggle_iv_2019": {
+      "dates": 251,
+      "expiries": 192,
+      "first_date": "2019-01-02",
+      "last_date": "2019-12-31",
+      "rows": 1689059
+    },
+    "kaggle_iv_2020": {
+      "dates": 252,
+      "expiries": 194,
+      "first_date": "2020-01-02",
+      "last_date": "2020-12-31",
+      "rows": 2355398
+    },
+    "kaggle_iv_2021": {
+      "dates": 252,
+      "expiries": 190,
+      "first_date": "2021-01-04",
+      "last_date": "2021-12-31",
+      "rows": 2555800
+    },
+    "kaggle_iv_2022": {
+      "dates": 251,
+      "expiries": 198,
+      "first_date": "2022-01-03",
+      "last_date": "2022-12-30",
+      "rows": 2252820
+    },
+    "kaggle_iv_2023": {
+      "dates": 250,
+      "expiries": 283,
+      "first_date": "2023-01-03",
+      "last_date": "2023-12-29",
+      "rows": 1943946
+    },
+    "kaggle_iv_2024": {
+      "dates": 252,
+      "expiries": 286,
+      "first_date": "2024-01-02",
+      "last_date": "2024-12-31",
+      "rows": 2292798
+    },
+    "minute_bars": {
+      "conflicting_timestamps": 0,
+      "dates": 3347,
+      "days_below_385_bars": 27,
+      "duplicate_rows_removed": 638054,
+      "first_date": "2008-01-22",
+      "half_day_candidates": 23,
+      "hypotheses": {
+        "America/Chicago": {
+          "full_days": 222,
+          "regular_rows": 1118850
+        },
+        "America/Denver": {
+          "full_days": 3320,
+          "regular_rows": 1300717
+        },
+        "America/Los_Angeles": {
+          "full_days": 224,
+          "regular_rows": 1114957
+        },
+        "America/New_York": {
+          "full_days": 220,
+          "regular_rows": 931275
+        }
+      },
+      "incomplete_sessions": 4,
+      "input_rows": 2070834,
+      "last_date": "2021-05-06",
+      "rows": 3347,
+      "timezone": "America/Denver"
+    },
+    "optionsdx": {
+      "dates": 758,
+      "expiries": 514,
+      "first_date": "2020-01-02",
+      "input_rows": 3589079,
+      "last_date": "2022-12-30",
+      "rows": 7178158
+    },
+    "vix": {
+      "dates": 4260,
+      "first_date": "2010-01-01",
+      "input_rows": 4260,
+      "last_date": "2026-04-30",
+      "missing_observations": 125,
+      "rows": 4260,
+      "valid_observations": 4135
+    }
+  }
+}
