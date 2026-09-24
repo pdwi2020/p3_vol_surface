@@ -122,11 +122,7 @@ def garch_h_step(returns: pd.Series, h: int) -> tuple[float, dict]:
     params = model.params()
     persistence = float(params["alpha"] + params["beta"])
     sigma_t = float(model.conditional_variance_[-1])
-    path = []
-    for step in range(1, h + 1):
-        geom_sum = step if abs(1.0 - persistence) < _EPS else (1.0 - persistence**step) / (1.0 - persistence)
-        path.append(float(params["omega"] * geom_sum + (persistence**step) * sigma_t))
-    annualized = 252.0 * np.asarray(path, dtype=float)
+    annualized = 252.0 * model.forecast(h)
     long_run = params["omega"] / max(1.0 - persistence, _EPS)
     return float(annualized.mean()), {
         **params,
@@ -134,6 +130,7 @@ def garch_h_step(returns: pd.Series, h: int) -> tuple[float, dict]:
         "current_variance": float(252.0 * sigma_t),
         "long_run_variance": float(252.0 * long_run),
         "forecast_path": annualized.tolist(),
+        "fit_success": model.fit_success_,
     }
 
 

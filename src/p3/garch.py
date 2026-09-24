@@ -12,7 +12,8 @@ from scipy.optimize import minimize
 def _coerce_returns(returns: pd.Series) -> pd.Series:
     if not isinstance(returns, pd.Series):
         raise TypeError("returns must be a pandas Series.")
-    clean = pd.to_numeric(returns, errors="coerce").dropna().astype(float)
+    values = pd.to_numeric(returns, errors="coerce").astype(float)
+    clean = values.loc[np.isfinite(values)]
     if clean.empty:
         raise ValueError("returns must contain at least one finite observation.")
     if len(clean) < 20:
@@ -63,6 +64,8 @@ class GARCH11:
         return np.array([math.log(max(omega, 1e-8)), math.log(alpha / residual), math.log(beta / residual)], dtype=float)
 
     def fit(self, returns: pd.Series) -> "GARCH11":
+        self._fitted = False
+        self.fit_success_ = False
         series = _coerce_returns(returns)
         self.returns_ = series
         self.mu_ = float(series.mean()) if self.mean_model == "constant" else 0.0
@@ -77,7 +80,9 @@ class GARCH11:
             return float(-loglik)
 
         result = minimize(objective, x0=x0, method="L-BFGS-B")
-        theta = result.x if result.success else x0
+        self.fit_success_ = bool(result.success and np.isfinite(result.x).all() and np.isfinite(result.fun))
+        self.fit_message_ = str(result.message)
+        theta = result.x if self.fit_success_ else x0
         self.omega_, self.alpha_, self.beta_ = self._transform_params(theta)
         self.conditional_variance_ = _garch_variances(self.omega_, self.alpha_, self.beta_, eps)
         self.eps_ = eps
