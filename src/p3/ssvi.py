@@ -293,8 +293,14 @@ def fit_ssvi_surface(
     maxiter: int = 400,
     weighting: str = "vega",
     spread_floor: float = 1e-6,
+    seed_theta_t: Mapping[float, float] | None = None,
 ) -> SSVIFitResult:
-    """Calibrate an SSVI surface on a single-date option panel."""
+    """Calibrate SSVI; a supplied ATM seed uses explicit initial parameters.
+
+    Supplied seeds avoid repeating slice fits. Callers must derive them
+    from accepted calibrations at exactly the panel's maturities. They are
+    projected monotonically just like the internally calibrated seed.
+    """
 
     surface = _validate_surface_panel(panel)
     init_guess = dict(init_params or {})
@@ -306,15 +312,18 @@ def fit_ssvi_surface(
         "sigma": (0.01, 1.0),
     }
 
-    theta_seed_raw, slice_seed = _surface_theta_seed(
-        surface,
-        bounds=inner_bounds,
-        optimizer=optimizer,
-        min_quotes_per_smile=min_quotes_per_smile,
-        maxiter=maxiter,
-        weighting=weighting,
-        spread_floor=spread_floor,
-    )
+    if seed_theta_t is None:
+        theta_seed_raw, slice_seed = _surface_theta_seed(
+            surface, bounds=inner_bounds, optimizer=optimizer,
+            min_quotes_per_smile=min_quotes_per_smile, maxiter=maxiter,
+            weighting=weighting, spread_floor=spread_floor,
+        )
+    else:
+        theta_seed_raw = {float(ttm): float(theta) for ttm, theta in seed_theta_t.items()}
+        if (set(theta_seed_raw) != set(surface["ttm"].unique())
+                or not np.isfinite(list(theta_seed_raw.values())).all()
+                or any(theta <= 0 for theta in theta_seed_raw.values())):
+            raise ValueError("Supplied ATM seeds must be positive, finite and match panel maturities.")
     theta_seed = _project_theta_term_structure(theta_seed_raw)
 
     target_total_variance = np.square(surface["implied_vol"].to_numpy(dtype=float)) * surface["ttm"].to_numpy(dtype=float)
@@ -323,7 +332,15 @@ def fit_ssvi_surface(
     weights = SVICalibrator(bounds=inner_bounds, weighting=weighting,
                             spread_floor=spread_floor).quote_weights(surface)
 
-    initial_vector = _estimate_initial_vector(theta_seed, slice_seed, phi_form=phi_form, init_params=init_guess)
+    if seed_theta_t is None:
+        initial_vector = _estimate_initial_vector(theta_seed, slice_seed, phi_form=phi_form, init_params=init_guess)
+    else:
+        names = ("rho", "eta", "gamma") if phi_form == "power_law" else ("rho", "lambda")
+        defaults = {"rho": -0.4, "eta": 0.8, "gamma": 0.25, "lambda": 1.0}
+        initial_vector = np.asarray([init_guess.get(name, defaults[name]) for name in names], dtype=float)
+        if any(not np.isfinite(value) or not lower <= value <= upper for value, (lower, upper)
+               in zip(initial_vector, _parameter_bounds(phi_form), strict=True)):
+            raise ValueError("Initial SSVI parameters must be finite and within bounds.")
     optimization: OptimizeResult = minimize(
         fun=lambda vector: _objective(
             vector,

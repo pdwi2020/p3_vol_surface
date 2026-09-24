@@ -2,9 +2,9 @@
 
 The study design is fixed in [preregistration.md](preregistration.md).
 `p3.research` implements the calendar, forecasting and comparison layer.
-It does not yet implement the complete historical study: `make research`
-remains unavailable until the surface, implied-variance, VRP and roughness
-studies and their checkpointed runner are connected.
+The [surface study](surface_research.md) has its own checkpointed command.
+The complete historical study is not yet implemented: `make research`
+remains unavailable until implied variance, VRP and roughness are connected.
 
 ## Session alignment
 

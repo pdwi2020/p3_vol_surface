@@ -21,6 +21,7 @@ dependencies = [
   "scikit-learn",
   "scipy>=1.11",
   "seaborn",
+  "threadpoolctl>=3.1",
   "yfinance",
 ]
 
