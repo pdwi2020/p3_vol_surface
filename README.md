@@ -156,6 +156,14 @@ Available commands (override `CONFIG` to select an existing configuration):
 - `make run`: the full existing surface/forecast diagnostic pipeline.
 - `make horserace`: the daily-return HAR/GARCH comparison;
   `HORSERACE_ARGS` passes script options.
+- `make research-forecasts`: the registered 2010–2021 daily-RV forecast
+  comparison at 1, 5 and 22 sessions, with per-origin recovery checkpoints.
+  Requires verified minute/VIX caches and a complete `research-implied`
+  run. Use `FORECAST_RESEARCH_ARGS='--start 2021-05-03 --limit 3'` for a
+  short benchmark or `FORECAST_RESEARCH_ARGS='--publish'` for the full
+  sample. Detailed forecasts stay in the cache; only the small common-date
+  loss, DM and MCS table is published. The observed-only SPY-IV secondary
+  model retains the 252-label minimum; inadequate samples stay unavailable.
 - `make rough`: the rough-volatility prototype, requiring its local inputs.
 - `make vrp`: ex-post implied-minus-realized variance and monthly
   settlement-only cash diagnostics, including an overnight sensitivity.
