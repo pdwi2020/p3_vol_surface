@@ -141,6 +141,18 @@ Available commands (override `CONFIG` to select an existing configuration):
   data-quality and cross-source checks; see [data conventions](docs/data_layer.md).
   `DATA_ARGS='--stage ingest'` stops after raw normalized caches.
 - `make pca`: surface construction plus PCA, without forecasting.
+- `make research-surfaces`: registered historical SVI/SSVI fits and surface
+  PCA, with daily checkpoints in `P3_CACHE_DIR`. Use
+  `SURFACE_RESEARCH_ARGS='--limit 3'` for a benchmark or `--publish` for the
+  complete 2019–2024 sample.
+- `make research-implied`: observed-only and interior-SVI-filled 30-day
+  variance strips, using compatible historical surface checkpoints. Use
+  `IMPLIED_RESEARCH_ARGS='--limit 3'` for a benchmark or `--publish` for the
+  complete sample. Daily series and expiry diagnostics remain in the cache;
+  only the small VIX comparison table is published. Missing brackets remain
+  missing, and neither variant extrapolates strike tails. This is a
+  finite-strike SPY approximation, not an exact SPX VIX reconstruction; see
+  the [registered design](docs/preregistration.md#c-thirty-day-implied-variance).
 - `make run`: the full existing surface/forecast diagnostic pipeline.
 - `make horserace`: the daily-return HAR/GARCH comparison;
   `HORSERACE_ARGS` passes script options.

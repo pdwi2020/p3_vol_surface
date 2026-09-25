@@ -4,6 +4,7 @@ ROUGH_OUTPUT ?= results/rough_vol
 HORSERACE_ARGS ?=
 DATA_ARGS ?=
 SURFACE_RESEARCH_ARGS ?=
+IMPLIED_RESEARCH_ARGS ?=
 
 export OPENBLAS_NUM_THREADS = 1
 export OMP_NUM_THREADS = 1
@@ -14,7 +15,7 @@ export MPLBACKEND = Agg
 export MPLCONFIGDIR ?= .cache/matplotlib
 export XDG_CACHE_HOME ?= .cache
 
-.PHONY: install test lint data surfaces pca research-surfaces vrp horserace rough research figures clean run backtest download snapshot-today
+.PHONY: install test lint data surfaces pca research-surfaces research-implied vrp horserace rough research figures clean run backtest download snapshot-today
 
 install:
 	"$(PYTHON)" -m pip install -e '.[dev]'
@@ -36,6 +37,9 @@ pca:
 
 research-surfaces:
 	"$(PYTHON)" -m p3.research.run_surfaces --config "$(CONFIG)" $(SURFACE_RESEARCH_ARGS)
+
+research-implied:
+	"$(PYTHON)" -m p3.research.run_implied_variance --config "$(CONFIG)" $(IMPLIED_RESEARCH_ARGS)
 
 run:
 	"$(PYTHON)" -m p3.pipeline --config "$(CONFIG)"
