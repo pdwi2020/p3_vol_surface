@@ -133,6 +133,8 @@ swap payoff and is labelled accordingly. Report a separate sensitivity
 that adds observed overnight squared returns, requiring complete inputs.
 Use the observed-only SPY implied-variance series as a 2019-2021 check.
 Keep the end-of-sample forward window missing.
+This realized ex-post spread is not an origin-observable estimate of the
+difference between risk-neutral and physical conditional expectations.
 
 For the short-variance diagnostic, select the first available origin of each
 calendar month that does not overlap the prior 21-session holding interval.
@@ -224,6 +226,42 @@ simulation error. This is not a held-out model selection or trading result.
 
 ## Execution, acceptance and amendments
 
+### 2026-09-25: operational clarification for study D
+
+Before computing study D, fix the following implementation details. These
+clarify information sets and missing-settlement reporting, not the payoff
+formula, quote filters or sample bounds.
+
+- An available entry needs a finite nonnegative implied annual variance
+  known at that origin. Select entries without consulting current or future
+  RV, future implied variance or eventual settlement availability. An entry
+  at the previous settlement's end-of-session timestamp is allowed: its
+  first realized-variance observation is the following session. Reserve the
+  full 21-session interval even when the eventual settlement is missing.
+  Use the same entry schedule for both realized-variance definitions.
+- Study origins end on 2021-05-06, including origins with incomplete future
+  windows. Keep their scheduled settlement dates beyond the sample end.
+  Missing future observations inside the sample and right-censored
+  settlements are separate statuses. No replacement entry is selected.
+- Recompute overnight squared log returns from each session's open and
+  the preceding XNYS session's close, requiring both positive observed
+  prices. Do not bridge missing sessions using the data layer's calendar-
+  day gap heuristic. The overnight sensitivity adds this quantity to RV;
+  it is not squared close-to-close returns.
+- Cash changes occur only on scheduled settlement dates. A missing payment
+  already due makes the cumulative equity path unavailable from that date;
+  never skip it or treat it as zero. A payment not yet due does not alter
+  cash before sample end and remains explicitly outstanding.
+- Report full-sample and calendar-year VRP counts, mean, median, sample
+  standard deviation, 5th/95th percentiles and positive fraction in annual
+  variance units. Report the SPY/VIX check on paired origins as well as
+  individual availability. For cash diagnostics, report sums and maximum
+  drawdowns in equity units and fractions of the running cash-equity peak.
+  Calendar-year cash windows, including 2020, rebase equity to one and use
+  settlements falling within that year, without reselecting entries. Each
+  window retains missing-payment and outstanding-position counts; its cash
+  sum and drawdown are unavailable if any payment due in it is missing.
+
 Large outputs and per-date checkpoints belong in `P3_CACHE_DIR`. Numerical
 libraries use one thread. The full runner records input fingerprints,
 configuration, dependency versions, seeds, runtime, statuses and sample
@@ -243,6 +281,9 @@ research outcomes. Interpretation remains for the later write-up.
 
 - [Cboe VIX methodology](https://cdn.cboe.com/resources/vix/VIX_Methodology.pdf):
   discrete option-strip variance and maturity weighting; adapted as above.
+- [Bollerslev, Tauchen and Zhou (2009)](https://public.econ.duke.edu/~get/wpapers/btz.pdf):
+  implied/realized variance and variance-risk-premium motivation; the
+  ex-post payoff diagnostic here is not their return-predictability test.
 - [Bollerslev, Patton and Quaedvlieg (2016)](https://public.econ.duke.edu/~ap172/BPQ_Exploiting_Errors_JoE_2016.pdf):
   HARQ daily quarticity interaction.
 - [MCS implementation and Hansen, Lunde and Nason reference](https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.MCS.html).

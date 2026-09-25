@@ -157,9 +157,15 @@ Available commands (override `CONFIG` to select an existing configuration):
 - `make horserace`: the daily-return HAR/GARCH comparison;
   `HORSERACE_ARGS` passes script options.
 - `make rough`: the rough-volatility prototype, requiring its local inputs.
+- `make vrp`: ex-post implied-minus-realized variance and monthly
+  settlement-only cash diagnostics, including an overnight sensitivity.
+  Requires verified minute/VIX caches and a complete `research-implied`
+  run. Use `VRP_RESEARCH_ARGS='--publish'` for the registered sample or
+  `VRP_RESEARCH_ARGS='--end 2010-03-31'` for a partial run. Missing payments
+  remain unavailable; cash drawdowns are not marked-to-market performance.
 - `make figures`: figures from saved results; missing inputs are errors.
-- `make vrp` and `make research`: reserved for the historical-data research
-  workflow; they currently exit nonzero with an explicit unavailable status.
+- `make research`: reserved for the combined historical-data research
+  workflow; it currently exits nonzero with an explicit unavailable status.
 - `make clean`: remove build and test-tool artifacts; preserve data, research
   caches, virtual environments and results.
 

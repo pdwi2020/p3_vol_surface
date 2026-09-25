@@ -20,14 +20,14 @@ def test_research_dependencies_are_available(tmp_path):
     pd.testing.assert_frame_equal(table, pd.read_parquet(output))
 
 
-@pytest.mark.parametrize("module", ["p3.pipeline", "p3.rough_vol_pipeline"])
+@pytest.mark.parametrize("module", ["p3.pipeline", "p3.rough_vol_pipeline", "p3.research.run_vrp"])
 def test_module_cli_help_is_offline(module, repo_root):
     result = subprocess.run([sys.executable, "-m", module, "--help"], cwd=repo_root,
                             check=True, capture_output=True, text=True, timeout=30)
     assert "--config" in result.stdout
 
 
-@pytest.mark.parametrize("target", ["vrp", "research"])
+@pytest.mark.parametrize("target", ["research"])
 def test_unimplemented_research_commands_fail_explicitly(target, repo_root):
     result = subprocess.run(["make", "--silent", target], cwd=repo_root,
                             capture_output=True, text=True, timeout=10)

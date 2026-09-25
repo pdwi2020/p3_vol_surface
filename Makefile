@@ -5,6 +5,7 @@ HORSERACE_ARGS ?=
 DATA_ARGS ?=
 SURFACE_RESEARCH_ARGS ?=
 IMPLIED_RESEARCH_ARGS ?=
+VRP_RESEARCH_ARGS ?=
 
 export OPENBLAS_NUM_THREADS = 1
 export OMP_NUM_THREADS = 1
@@ -52,7 +53,10 @@ horserace:
 rough:
 	"$(PYTHON)" -m p3.rough_vol_pipeline --config "$(CONFIG)" --output-dir "$(ROUGH_OUTPUT)"
 
-vrp research:
+vrp:
+	"$(PYTHON)" -m p3.research.run_vrp --config "$(CONFIG)" $(VRP_RESEARCH_ARGS)
+
+research:
 	@printf '%s\n' '{"status":"unavailable","target":"$@","requires":"historical-data research workflow"}'
 	@exit 2
 
