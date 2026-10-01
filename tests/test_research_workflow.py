@@ -69,11 +69,11 @@ def test_synthetic_figures_render_saved_numbers_without_external_inputs(base_con
                   "available": [42]}).to_csv(root / TABLES[2], index=False)
     pd.DataFrame({"kind": ["vrp_distribution"], "scope": ["individual"], "implied_source": ["VIX"],
                   "realized_measure": ["intraday"], "period": ["2020"], "vrp_mean": [.01]}).to_csv(root / TABLES[3], index=False)
-    pd.DataFrame({"kind": ["common_loss"] * 3, "group": ["primary_four_model"] * 3,
-                  "loss": ["mse", "qlike", "qlike"], "horizon": [1, 1, 1],
-                  "model": ["HAR-RV"] * 3,
-                  "forecast_variant": ["floored", "floored", "filtered"],
-                  "mean_loss": [1e-8, 1.8e5, -10]}).to_csv(root / TABLES[4], index=False)
+    pd.DataFrame({"kind": ["common_loss"] * 4, "group": ["primary_four_model"] * 4,
+                  "loss": ["mse", "mse", "qlike", "qlike"], "horizon": [1, 1, 1, 1],
+                  "model": ["HAR-RV"] * 4,
+                  "forecast_variant": ["floored", "filtered", "floored", "filtered"],
+                  "mean_loss": [1e-8, 1e-8, 1.8e5, -10]}).to_csv(root / TABLES[4], index=False)
     pd.DataFrame({"kind": ["roughness_estimate", "pricing_status"], "q": [2, None], "h": [.17, None],
                   "ci_lower": [.15, None], "ci_upper": [.19, None],
                   "status": ["ok", "no_eligible_smile"]}).to_csv(root / TABLES[5], index=False)

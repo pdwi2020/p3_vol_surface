@@ -69,26 +69,28 @@ def render_figures(config):
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     common = forecasts.loc[forecasts.kind.eq("common_loss") & forecasts.group.eq("primary_four_model")]
     colours = {model: f"C{index}" for index, model in enumerate(sorted(common.model.unique()))}
-    # MSE is read off the preregistered primary rule; QLIKE shows both rules,
-    # because under the 1e-12 floor a handful of origins set its level.
-    for axis, loss, variants in zip(axes, ("mse", "qlike"),
-                                    (("floored",), ("floored", "filtered")), strict=True):
-        for variant, style in zip(variants, ("-", "--"), strict=False):
-            selected = common.loc[common.loss.eq(loss) & common.forecast_variant.eq(variant)]
-            for model, part in selected.groupby("model", sort=True):
-                part = part.sort_values("horizon")
-                axis.plot(part.horizon, part.mean_loss, marker="o", linestyle=style, color=colours[model],
-                          label=model if variant == "floored" else None)
+    # Both panels read off the insanity-filtered rule. Under the preregistered
+    # 1e-12 floor two models leave the QLIKE axis entirely, which a shared scale
+    # can only show by compressing every informative difference into one line,
+    # so those values are named instead of plotted.
+    for axis, loss in zip(axes, ("mse", "qlike"), strict=True):
+        selected = common.loc[common.loss.eq(loss) & common.forecast_variant.eq("filtered")]
+        for model, part in selected.groupby("model", sort=True):
+            part = part.sort_values("horizon")
+            axis.plot(part.horizon, part.mean_loss, marker="o", color=colours[model], label=model)
         axis.set(title=f"Common-date {loss.upper()}", xlabel="Horizon (sessions)", ylabel="Mean loss",
                  xticks=[1, 5, 22])
-        if loss == "mse":
-            axis.set_yscale("log")
-            axis.text(.02, .02, "preregistered 1e-12 floor", transform=axis.transAxes, fontsize=8)
-        else:
-            axis.set_yscale("symlog", linthresh=20)
-            axis.text(.02, .02, "symlog scale; solid 1e-12 floor, dashed insanity filter",
-                      transform=axis.transAxes, fontsize=8)
-        axis.legend(frameon=False, fontsize=8)
+        if len(selected):
+            axis.legend(frameon=False, fontsize=8)
+    axes[0].set_yscale("log")
+    floored = common.loc[common.loss.eq("qlike") & common.forecast_variant.eq("floored")]
+    off_scale = floored.loc[floored.mean_loss > 0].sort_values(["horizon", "model"])
+    note = "insanity-filtered rule; under the 1e-12 floor " + ", ".join(
+        f"{row.model} h={row.horizon:.0f} is {row.mean_loss:.3g}" for row in off_scale.itertuples())
+    # Reserve room below the lowest series so the note cannot cover a marker.
+    axes[1].margins(y=.30)
+    axes[1].text(.02, .02, note if len(off_scale) else "insanity-filtered rule",
+                 transform=axes[1].transAxes, fontsize=7, wrap=True)
     _save(fig, output / FIGURES[2])
 
     roughness = tables[TABLES[5]]
