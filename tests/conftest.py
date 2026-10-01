@@ -79,7 +79,6 @@ def base_config(tmp_path: Path, repo_root: Path):
     config.run_name = "pytest_run"
     config.paths.results_dir = tmp_path / "results"
     config.paths.cache_dir = tmp_path / "cache"
-    config.paths.alpha_trace_dir = tmp_path / "alpha_trace"
     return config
 
 
@@ -90,7 +89,6 @@ def config_path(tmp_path: Path, repo_root: Path) -> Path:
     raw["run_name"] = "pytest_run"
     raw["paths"]["results_dir"] = str(tmp_path / "results")
     raw["paths"]["cache_dir"] = str(tmp_path / "cache")
-    raw["paths"]["alpha_trace_dir"] = str(tmp_path / "alpha_trace")
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(raw, sort_keys=False))
     return path

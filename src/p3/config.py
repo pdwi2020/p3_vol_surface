@@ -21,7 +21,6 @@ class PathsConfig(BaseModel):
     cache_dir: Path = Path(".cache")
     results_dir: Path = Path("results")
     fixture_dir: Path = Path("data/fixtures")
-    alpha_trace_dir: Path = Path("docs/alpha_engine_trace")
 
 
 class MarketConfig(BaseModel):
@@ -142,16 +141,12 @@ class P3Config(BaseModel):
         self.paths.cache_dir = resolve_path(self.paths.cache_dir)
         self.paths.results_dir = resolve_path(self.paths.results_dir)
         self.paths.fixture_dir = resolve_path(self.paths.fixture_dir)
-        self.paths.alpha_trace_dir = resolve_path(self.paths.alpha_trace_dir)
         self.market.underlier = self.market.underlier.upper()
         self.data_mode = self.data_mode.lower()
         return self
 
     def results_path(self, *parts: str) -> Path:
         return self.paths.results_dir.joinpath(self.run_name, *parts)
-
-    def alpha_trace_path(self, *parts: str) -> Path:
-        return self.paths.alpha_trace_dir.joinpath(self.run_name, *parts)
 
     def rates_file(self) -> Path:
         """Treasury curve input, under data_dir/real like the other real inputs."""
@@ -189,6 +184,4 @@ def ensure_run_directories(config: P3Config) -> Path:
     run_dir = config.results_path()
     run_dir.mkdir(parents=True, exist_ok=True)
     config.paths.cache_dir.mkdir(parents=True, exist_ok=True)
-    config.paths.alpha_trace_dir.mkdir(parents=True, exist_ok=True)
-    config.alpha_trace_path().mkdir(parents=True, exist_ok=True)
     return run_dir

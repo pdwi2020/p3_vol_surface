@@ -7,7 +7,6 @@ paths:
   cache_dir: .cache
   results_dir: results
   fixture_dir: data/fixtures
-  alpha_trace_dir: docs/alpha_engine_trace
 
 market:
   underlier: SPY
