@@ -79,6 +79,8 @@ def base_config(tmp_path: Path, repo_root: Path):
     config.run_name = "pytest_run"
     config.paths.results_dir = tmp_path / "results"
     config.paths.cache_dir = tmp_path / "cache"
+    # Never let a test write into the repository's real market inputs.
+    config.paths.data_dir = tmp_path / "data"
     return config
 
 

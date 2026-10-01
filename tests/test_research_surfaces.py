@@ -245,6 +245,7 @@ def test_day_checkpoint_resume_key_change_and_corruption(tmp_path):
 
 
 def _synthetic_caches(config, panels):
+    config.paths.data_dir = config.paths.cache_dir.parent / "synthetic_input"
     cache = config.paths.cache_dir
     raw = cache / "kaggle_iv" / "2019.parquet"
     filtered = cache / "filtered" / "kaggle_iv" / "2019.parquet"
