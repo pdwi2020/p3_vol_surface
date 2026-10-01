@@ -130,7 +130,7 @@ The first eligible smile is 2019-01-02, expiry 2019-02-01, 30 DTE and 11 strikes
 
 ## Reproduce and verify
 
-Python 3.11 and 3.12 are supported. Offline verification: **299 passed, 2 skipped** on each; the two skips are optional Torch checks. No market files, network or external drive are needed for default tests. Network/lake tests require `--run-network` / `--run-lake` explicitly.
+Python 3.11 and 3.12 are supported. Offline verification: **301 passed, 2 skipped** on each; the two skips are optional Torch checks. No market files, network or external drive are needed for default tests. Network/lake tests require `--run-network` / `--run-lake` explicitly.
 
 ```bash
 python3 -m venv .venv

@@ -41,6 +41,10 @@ def _egarch_variances(omega: float, alpha: float, beta: float, gamma: float, eps
     return np.exp(log_var)
 
 
+# math.exp overflows a float64 above roughly 709.78.
+MAX_EXPONENT = 700.0
+
+
 class GARCH11:
     def __init__(self, mean_model: str = "constant"):
         if mean_model not in {"constant", "zero"}:
@@ -50,10 +54,20 @@ class GARCH11:
 
     @staticmethod
     def _transform_params(theta: np.ndarray) -> tuple[float, float, float]:
-        omega = math.exp(theta[0])
-        exp_alpha = math.exp(theta[1])
-        exp_beta = math.exp(theta[2])
-        scale = 1.0 + exp_alpha + exp_beta
+        """Map an unconstrained vector to (omega, alpha, beta) without overflow.
+
+        L-BFGS-B explores far from its start and, on some platforms, reaches
+        exponent arguments past the float64 limit. Clamping omega's exponent
+        and shifting the persistence softmax by its largest argument keeps the
+        map total. Both are algebraic identities wherever the plain form was
+        finite, and the clamped region already carries an astronomically poor
+        likelihood, so the optimizer still leaves it.
+        """
+        omega = math.exp(min(float(theta[0]), MAX_EXPONENT))
+        shift = max(0.0, float(theta[1]), float(theta[2]))
+        exp_alpha = math.exp(float(theta[1]) - shift)
+        exp_beta = math.exp(float(theta[2]) - shift)
+        scale = math.exp(-shift) + exp_alpha + exp_beta
         alpha = 0.999 * exp_alpha / scale
         beta = 0.999 * exp_beta / scale
         return omega, alpha, beta

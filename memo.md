@@ -193,7 +193,7 @@ VIX is SPX-based while RV and options are SPY-based. Thirty calendar days and 21
 
 The combined `make research` command runs studies sequentially with single-thread numerical libraries, validated daily and per-origin checkpoints, and stage logs. Checkpoint keys cover the option caches, the rate curve, settings, code hashes, dependency versions and seeds, so a changed data layer invalidates dependent research rather than being silently reused. A cold rebuild of the nine filtered option caches took 762 seconds and the combined research run 1,037 seconds. Six small numerical tables and four figures are published; raw data and detailed parquet files are not tracked. `make figures` regenerates figures solely from published tables. Exact setup and command names are in the [README](README.md#reproduce-and-verify).
 
-Offline numerical and workflow tests pass on Python 3.11 and 3.12: 299 passed, two optional Torch checks skipped. Default tests neither access market files nor require network or the external data drive. The synthetic fixture is explicitly selected only in tests. A final clean-install check verifies packaging separately from the working environment.
+Offline numerical and workflow tests pass on Python 3.11 and 3.12: 301 passed, two optional Torch checks skipped. Default tests neither access market files nor require network or the external data drive. The synthetic fixture is explicitly selected only in tests. A final clean-install check verifies packaging separately from the working environment.
 
 ## 9. Conclusion
 

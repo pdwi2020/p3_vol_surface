@@ -96,3 +96,29 @@ def test_garch_requires_enough_observations():
     returns = pd.Series([0.01, -0.01, 0.02], index=pd.bdate_range("2024-01-02", periods=3))
     with pytest.raises(ValueError):
         GARCH11().fit(returns)
+
+
+def test_parameter_transform_survives_extreme_optimizer_steps():
+    """L-BFGS-B reaches these arguments on some platforms but not others."""
+    extreme = [
+        np.array([1368.54403641, -2032.26432215, -1452.21395205]),
+        np.array([800.0, 900.0, -900.0]),
+        np.array([-800.0, -900.0, 900.0]),
+        np.array([1e6, 1e6, 1e6]),
+        np.array([-1e6, -1e6, -1e6]),
+    ]
+    for theta in extreme:
+        omega, alpha, beta = GARCH11._transform_params(theta)
+        assert np.isfinite([omega, alpha, beta]).all()
+        assert omega >= 0 and 0 <= alpha and 0 <= beta
+        assert alpha + beta <= 0.999 + 1e-12
+
+
+def test_parameter_transform_matches_the_plain_exponential_form():
+    """The clamp and softmax shift are identities wherever exp does not overflow."""
+    rng = np.random.default_rng(11)
+    for theta in rng.uniform(-50, 50, size=(200, 3)):
+        exp_alpha, exp_beta = math.exp(theta[1]), math.exp(theta[2])
+        scale = 1.0 + exp_alpha + exp_beta
+        expected = (math.exp(theta[0]), 0.999 * exp_alpha / scale, 0.999 * exp_beta / scale)
+        assert GARCH11._transform_params(theta) == pytest.approx(expected, rel=1e-12)
