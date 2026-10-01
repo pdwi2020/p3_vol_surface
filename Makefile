@@ -1,6 +1,5 @@
 PYTHON ?= python3
 CONFIG ?= configs/p3_config.yaml
-ROUGH_OUTPUT ?= results/rough_vol
 ROUGH_RESEARCH_ARGS ?=
 HORSERACE_ARGS ?=
 DATA_ARGS ?=
@@ -62,11 +61,10 @@ vrp:
 	"$(PYTHON)" -m p3.research.run_vrp --config "$(CONFIG)" $(VRP_RESEARCH_ARGS)
 
 research:
-	@printf '%s\n' '{"status":"unavailable","target":"$@","requires":"historical-data research workflow"}'
-	@exit 2
+	"$(PYTHON)" -m p3.research.run_all --config "$(CONFIG)"
 
 figures:
-	"$(PYTHON)" scripts/render_readme_figures.py
+	"$(PYTHON)" -m p3.research.figures --config "$(CONFIG)"
 
 download:
 	"$(PYTHON)" -m p3.data_loader --config "$(CONFIG)"

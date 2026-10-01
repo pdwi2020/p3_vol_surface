@@ -20,9 +20,9 @@ def test_pipeline_runs_offline_and_writes_outputs(config_path: Path, weighting):
     assert summary["n_calibrated_smiles"] > 0
     assert (results_dir / "cleaned_panel.csv").exists()
     assert (results_dir / "calibration_table.csv").exists()
-    assert (results_dir / "forecast_metrics.csv").exists()
-    assert (results_dir / "variance_swap_proxy.csv").exists()
-    assert (results_dir / "summary.json").exists()
+    assert not (results_dir / "forecast_metrics.csv").exists()
+    assert not (results_dir / "variance_swap_proxy.csv").exists()
+    assert (results_dir / "pca_summary.json").exists()
     assert (results_dir / "pca_explained_variance.png").exists()
     assert (results_dir / "forward_diagnostics.csv").exists()
     assert (results_dir / "quote_diagnostics.json").exists()
@@ -40,7 +40,6 @@ def test_partial_pipeline_stops_before_forecasts(config_path, base_config, monke
     dates = sorted(panel.date.unique())[:n_dates]
     panel = panel.loc[panel.date.isin(dates)].copy()
     monkeypatch.setattr("p3.pipeline.load_option_panel", lambda config: (panel, spot))
-    monkeypatch.setattr("p3.pipeline._forecast_models", lambda *args: pytest.fail("Unexpected forecast stage"))
     summary = run(config_path, stage=stage)
     output = Path(summary["results_dir"])
     assert summary["stage"] == stage

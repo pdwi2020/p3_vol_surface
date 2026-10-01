@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "p3-vol-surface"
 version = "0.2.0"
-description = "Free-data volatility surface forecasting MVP"
+description = "Price-derived SPY surfaces and registered realized-volatility research"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -30,6 +30,7 @@ dev = [
   "pytest",
   "pytest-cov",
   "ruff",
+  "vulture",
 ]
 
 [tool.setuptools]

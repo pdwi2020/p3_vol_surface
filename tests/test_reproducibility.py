@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import json
 import subprocess
 import sys
 
@@ -21,18 +20,8 @@ def test_research_dependencies_are_available(tmp_path):
 
 
 @pytest.mark.parametrize("module", ["p3.pipeline", "p3.research.run_roughness", "p3.research.run_vrp",
-                                   "p3.research.run_forecasts"])
+                                   "p3.research.run_forecasts", "p3.research.run_all", "p3.research.figures"])
 def test_module_cli_help_is_offline(module, repo_root):
     result = subprocess.run([sys.executable, "-m", module, "--help"], cwd=repo_root,
                             check=True, capture_output=True, text=True, timeout=30)
     assert "--config" in result.stdout
-
-
-@pytest.mark.parametrize("target", ["research"])
-def test_unimplemented_research_commands_fail_explicitly(target, repo_root):
-    result = subprocess.run(["make", "--silent", target], cwd=repo_root,
-                            capture_output=True, text=True, timeout=10)
-    assert result.returncode != 0
-    assert json.loads(result.stdout) == {
-        "status": "unavailable", "target": target, "requires": "historical-data research workflow",
-    }

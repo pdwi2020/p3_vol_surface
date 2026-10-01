@@ -32,7 +32,7 @@ def _return_series(intraday_returns: pd.DataFrame) -> pd.Series:
     return pd.Series(pd.to_numeric(data[column], errors="coerce").to_numpy(dtype=float), index=data["timestamp"])
 
 
-def realized_variance(intraday_returns: pd.DataFrame, freq: str = "5min") -> pd.Series:
+def realized_variance(intraday_returns: pd.DataFrame) -> pd.Series:
     """RV_t = Σ_i r_{i,t}² aggregated to the calendar day."""
 
     series = _return_series(intraday_returns).dropna()
@@ -41,7 +41,7 @@ def realized_variance(intraday_returns: pd.DataFrame, freq: str = "5min") -> pd.
     return series.pow(2).groupby(series.index.normalize()).sum().rename("realized_variance")
 
 
-def realized_bipower(intraday_returns: pd.DataFrame, freq: str = "5min") -> pd.Series:
+def realized_bipower(intraday_returns: pd.DataFrame) -> pd.Series:
     """Barndorff-Nielsen-Shephard bipower variation."""
 
     series = _return_series(intraday_returns).dropna()
