@@ -262,3 +262,47 @@ def test_missing_current_predictor_and_empty_origins(synthetic_daily):
     assert result.status == "missing_predictors" and np.isnan(result.forecast)
     assert regression_forecasts(data.rv, 5, origins=data.index[:0]).empty
     assert garch_forecasts(data.returns, data.rv, origins=data.index[:0]).empty
+
+
+def test_insanity_filter_replaces_out_of_range_forecasts_with_the_training_mean(synthetic_daily):
+    """A negative fitted variance must not survive as a 1e-12 forecast."""
+    data = synthetic_daily.copy()
+    # Drive HARQ's interaction term far outside its training support so the
+    # unconstrained fit extrapolates to a negative variance at this origin.
+    position = 500
+    data.iloc[position, data.columns.get_loc("rq")] *= 1e6
+    origin = data.index[position : position + 1]
+    row = regression_forecasts(data.rv, 1, "HARQ", rq=data.rq, origins=origin).iloc[0]
+    assert row.status == "ok"
+    assert row.raw_forecast < 0
+    assert row.floored and row.forecast == FORECAST_FLOOR
+    assert row.insanity_filtered
+    # The replacement is the mean of exactly the labels the fit could train on.
+    features = har_features(data.rv, "HARQ", rq=data.rq)
+    target = future_mean(data.rv, 1)
+    complete = np.isfinite(features.to_numpy()).all(axis=1) & np.isfinite(target.to_numpy())
+    labels = target.to_numpy()[: position][complete[: position]]
+    assert row.training_n == len(labels)
+    assert row.forecast_filtered == pytest.approx(labels.mean(), rel=1e-9)
+    assert row.forecast_filtered > row.forecast
+    assert labels.min() <= row.forecast_filtered <= labels.max()
+
+
+def test_in_range_forecasts_are_left_untouched_by_the_filter(synthetic_daily):
+    data = synthetic_daily
+    rows = regression_forecasts(data.rv, 5, "HAR-RV", origins=data.index[400:420])
+    successful = rows.loc[rows.status.eq("ok")]
+    assert len(successful) == 20
+    assert not successful.insanity_filtered.any()
+    assert not successful.floored.any()
+    assert np.allclose(successful.forecast, successful.forecast_filtered)
+    assert np.allclose(successful.forecast, successful.raw_forecast)
+
+
+def test_garch_forecasts_carry_an_unfiltered_variance_column(synthetic_daily):
+    data = synthetic_daily
+    rows = garch_forecasts(data.returns, data.rv, (1,), origins=data.index[400:402])
+    successful = rows.loc[rows.status.eq("ok")]
+    assert len(successful)
+    assert not successful.insanity_filtered.any()
+    assert np.allclose(successful.forecast, successful.forecast_filtered)

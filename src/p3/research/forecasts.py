@@ -56,6 +56,23 @@ def _origins(index: pd.DatetimeIndex, start: str, origins: pd.DatetimeIndex | No
     return index.get_indexer(origins[origins >= pd.Timestamp(start)])
 
 
+def _insanity_filter(prediction: float, labels: np.ndarray) -> tuple[float, bool]:
+    """Bollerslev, Patton and Quaedvlieg (2016): replace an out-of-range
+    forecast with the training-sample mean rather than letting it stand.
+
+    Unconstrained HARQ and HAR+VIX regressions can fit a negative variance.
+    Flooring such a forecast at 1e-12 leaves QLIKE dominated by a handful of
+    origins, so this secondary specification truncates to the observed
+    training range instead. It never sees a label beyond its origin.
+    """
+    if not len(labels) or not np.isfinite(prediction):
+        return np.nan, False
+    low, high = float(labels.min()), float(labels.max())
+    if low <= prediction <= high:
+        return float(prediction), False
+    return float(labels.mean()), True
+
+
 def _scaled_ols(x: np.ndarray, y: np.ndarray, current: np.ndarray) -> tuple[float, int]:
     center, scale = x.mean(axis=0), x.std(axis=0)
     scale[scale == 0] = 1.0
@@ -93,8 +110,10 @@ def regression_forecasts(
             "horizon": horizon,
             "actual": y[position],
             "forecast": np.nan,
+            "forecast_filtered": np.nan,
             "raw_forecast": np.nan,
             "floored": False,
+            "insanity_filtered": False,
             "training_n": len(training),
             "fit_rank": 0,
             "last_training_origin": pd.NaT,
@@ -111,10 +130,13 @@ def regression_forecasts(
                 prediction, rank = _scaled_ols(x[training], y[training], x[position])
                 row["fit_rank"] = rank
                 if np.isfinite(prediction):
+                    filtered, truncated = _insanity_filter(prediction, y[training])
                     row.update(
                         forecast=max(FORECAST_FLOOR, prediction),
+                        forecast_filtered=max(FORECAST_FLOOR, filtered),
                         raw_forecast=prediction,
                         floored=prediction < FORECAST_FLOOR,
+                        insanity_filtered=truncated,
                         status="ok",
                     )
                 else:
@@ -130,8 +152,10 @@ def regression_forecasts(
             "horizon",
             "actual",
             "forecast",
+            "forecast_filtered",
             "raw_forecast",
             "floored",
+            "insanity_filtered",
             "training_n",
             "fit_rank",
             "last_training_origin",
@@ -187,8 +211,10 @@ def garch_forecasts(
                     "horizon": horizon,
                     "actual": targets[horizon].iloc[position],
                     "forecast": max(raw, FORECAST_FLOOR) if np.isfinite(raw) else np.nan,
+                    "forecast_filtered": max(raw, FORECAST_FLOOR) if np.isfinite(raw) else np.nan,
                     "raw_forecast": raw,
                     "floored": bool(raw < FORECAST_FLOOR),
+                    "insanity_filtered": False,
                     "training_n": len(training),
                     "training_start": training.index[0] if len(training) else pd.NaT,
                     "status": status,
@@ -203,8 +229,10 @@ def garch_forecasts(
             "horizon",
             "actual",
             "forecast",
+            "forecast_filtered",
             "raw_forecast",
             "floored",
+            "insanity_filtered",
             "training_n",
             "training_start",
             "status",

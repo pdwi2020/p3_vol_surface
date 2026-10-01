@@ -10,6 +10,9 @@ from p3.research.forecasts import MODELS, regression_forecasts
 from p3.research.inference import compare_models
 
 HORIZONS = (1, 5, 22)
+# "floored" is the preregistered primary specification; "filtered" applies the
+# Bollerslev, Patton and Quaedvlieg (2016) insanity filter as a secondary one.
+FORECAST_VARIANTS = {"floored": "forecast", "filtered": "forecast_filtered"}
 GROUPS = {
     "primary_four_model": ("HAR-RV", "HARQ", "HAR+VIX", "GARCH"),
     "longer_three_model": ("HAR-RV", "HARQ", "GARCH"),
@@ -72,7 +75,7 @@ def decode_forecasts(records):
     for name in DATE_COLUMNS:
         if name in frame:
             frame[name] = pd.to_datetime(frame[name]).astype("datetime64[ns]")
-    for name in ("actual", "forecast", "raw_forecast", "training_n", "fit_rank"):
+    for name in ("actual", "forecast", "forecast_filtered", "raw_forecast", "training_n", "fit_rank"):
         if name in frame:
             frame[name] = pd.to_numeric(frame[name], errors="coerce")
     return frame.reindex(columns=sorted(frame.columns))
@@ -90,9 +93,13 @@ def validate_forecasts(data, forecasts, origins):
     if actual_keys != expected:
         raise ValueError("Missing or unexpected model-origin forecasts.")
     success = forecasts.status.eq("ok")
-    valid_forecast = np.isfinite(forecasts.forecast) & (forecasts.forecast > 0)
-    if not success.equals(valid_forecast):
-        raise ValueError("Failed fits must not supply successful forecasts.")
+    for column in FORECAST_VARIANTS.values():
+        valid_forecast = np.isfinite(forecasts[column]) & (forecasts[column] > 0)
+        if not success.equals(valid_forecast):
+            raise ValueError("Failed fits must not supply successful forecasts.")
+    filtered = forecasts.loc[forecasts.insanity_filtered.eq(True)]
+    if (filtered.forecast == filtered.forecast_filtered).any():
+        raise ValueError("A filtered forecast must differ from its floored counterpart.")
     if (forecasts.loc[success, "training_n"] < 252).any():
         raise ValueError("Forecast has insufficient training history.")
     for horizon in HORIZONS:
@@ -106,16 +113,18 @@ def validate_forecasts(data, forecasts, origins):
         raise ValueError("Training label extends beyond its forecast origin.")
 
 
-def forecast_comparison(data, forecasts, origins, group, horizon, loss):
+def forecast_comparison(data, forecasts, origins, group, horizon, loss, variant="floored"):
     """All models in each group are scored on identical origins and targets."""
     if group not in GROUPS:
         raise ValueError("Unknown registered comparison group.")
+    if variant not in FORECAST_VARIANTS:
+        raise ValueError("Unknown forecast variant.")
     dates = origins[origins >= pd.Timestamp("2019-01-01")] if group == "secondary_spy" else origins
     actual = future_mean(data.rv, horizon).reindex(dates)
     selected = forecasts.loc[forecasts.horizon.eq(horizon)]
-    matrix = selected.pivot(index="date", columns="model", values="forecast").reindex(
+    matrix = selected.pivot(index="date", columns="model", values=FORECAST_VARIANTS[variant]).reindex(
         index=dates, columns=GROUPS[group])
-    return compare_models(actual, matrix, horizon, loss)
+    return {**compare_models(actual, matrix, horizon, loss), "forecast_variant": variant}
 
 
 def forecast_summary(forecasts, comparisons):
@@ -126,7 +135,9 @@ def forecast_summary(forecasts, comparisons):
         scored = successful.loc[np.isfinite(successful.actual) & (successful.actual >= 0)]
         rows.append({"kind": "model_availability", "model": model, "horizon": horizon,
                      "origin_count": len(part), "forecast_count": len(successful), "scored_count": len(scored),
-                     "floored_count": int(successful.floored.sum()), "training_n_max": int(part.training_n.max()),
+                     "floored_count": int(successful.floored.sum()),
+                     "insanity_filtered_count": int(successful.insanity_filtered.sum()),
+                     "training_n_max": int(part.training_n.max()),
                      "first_forecast_origin": str(successful.date.min().date()) if len(successful) else None,
                      "last_forecast_origin": str(successful.date.max().date()) if len(successful) else None,
                      "first_scored_origin": str(scored.date.min().date()) if len(scored) else None,
@@ -136,6 +147,7 @@ def forecast_summary(forecasts, comparisons):
                          "status": status, "count": int(count)})
     for group, report in comparisons:
         common = {"group": group, "horizon": report["horizon"], "loss": report["loss"],
+                  "forecast_variant": report["forecast_variant"],
                   "n_common": report["n_common"], "first_origin": report["first_origin"],
                   "last_origin": report["last_origin"]}
         for model in GROUPS[group]:

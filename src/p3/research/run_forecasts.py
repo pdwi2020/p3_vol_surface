@@ -19,6 +19,7 @@ from p3.data.build import fingerprint
 from p3.data.storage import atomic_path, write_frame, write_json
 from p3.research.alignment import xnys_sessions
 from p3.research.forecast_study import (
+    FORECAST_VARIANTS,
     GROUPS,
     HORIZONS,
     decode_forecasts,
@@ -144,19 +145,25 @@ def run_forecast_study(config, *, start="2010-01-01", end="2021-05-06", limit=No
                    "forecast_sha256": forecast_digest, "full_sample": full_sample,
                    "groups": {name: list(models) for name, models in GROUPS.items()},
                    "inference": {"losses": ["mse", "qlike"], "mcs_reps": 1000, "seed": 1729,
-                                 "mcs_size": 0.1, "mcs_method": "R", "bootstrap": "stationary"}}
+                                 "mcs_size": 0.1, "mcs_method": "R", "bootstrap": "stationary",
+                                 "forecast_variants": list(FORECAST_VARIANTS),
+                                 "mcs_samples": ["common_origins", "contiguous_segment"]}}
         destination = base / "runs" / _digest(run_key)
         comparisons = []
         for group in GROUPS:
             for horizon in HORIZONS:
                 for loss in ("mse", "qlike"):
-                    report, reused = _comparison_checkpoint(
-                        destination / "inference" / f"{group}-{horizon}-{loss}.json", run_key,
-                        lambda g=group, h=horizon, value=loss: forecast_comparison(data, forecasts, selected, g, h, value))
-                    comparisons.append((group, report))
-                    print(json.dumps({"stage": "inference", "group": group, "horizon": horizon, "loss": loss,
-                                      "cached": reused, "n_common": report["n_common"],
-                                      "mcs_status": report["mcs"]["status"]}), flush=True)
+                    for variant in FORECAST_VARIANTS:
+                        report, reused = _comparison_checkpoint(
+                            destination / "inference" / f"{group}-{horizon}-{loss}-{variant}.json", run_key,
+                            lambda g=group, h=horizon, value=loss, v=variant: forecast_comparison(
+                                data, forecasts, selected, g, h, value, variant=v))
+                        comparisons.append((group, report))
+                        print(json.dumps({"stage": "inference", "group": group, "horizon": horizon,
+                                          "loss": loss, "variant": variant, "cached": reused,
+                                          "n_common": report["n_common"],
+                                          "mcs_status": report["mcs"]["status"],
+                                          "mcs_n": report["mcs"]["n"]}), flush=True)
         summary = forecast_summary(forecasts, comparisons)
         write_frame(data.rename_axis("date").reset_index(), destination / "aligned_inputs.parquet")
         write_frame(forecasts, destination / "forecasts.parquet")

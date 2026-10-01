@@ -211,7 +211,7 @@ def test_synthetic_runner_reuses_daily_fits_and_repairs_corrupt_checkpoint(synth
     saved = json.loads(checkpoint.read_text())
     saved["report"]["forecasts"][0]["forecast"] = 99
     write_json(saved, checkpoint)
-    inference = destination / "inference" / "primary_four_model-1-mse.json"
+    inference = destination / "inference" / "primary_four_model-1-mse-floored.json"
     saved_inference = json.loads(inference.read_text())
     saved_inference["report"]["n_common"] = 999
     write_json(saved_inference, inference)
