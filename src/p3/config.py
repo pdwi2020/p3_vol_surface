@@ -21,6 +21,7 @@ class PathsConfig(BaseModel):
     cache_dir: Path = Path(".cache")
     results_dir: Path = Path("results")
     fixture_dir: Path = Path("data/fixtures")
+    rates_file: Path = Path("data/real/treasury_curve.parquet")
     alpha_trace_dir: Path = Path("docs/alpha_engine_trace")
 
 
@@ -142,6 +143,10 @@ class P3Config(BaseModel):
         self.paths.cache_dir = resolve_path(self.paths.cache_dir)
         self.paths.results_dir = resolve_path(self.paths.results_dir)
         self.paths.fixture_dir = resolve_path(self.paths.fixture_dir)
+        configured_rates = os.environ.get("P3_RATES_FILE")
+        if configured_rates:
+            self.paths.rates_file = Path(configured_rates)
+        self.paths.rates_file = resolve_path(self.paths.rates_file)
         self.paths.alpha_trace_dir = resolve_path(self.paths.alpha_trace_dir)
         self.market.underlier = self.market.underlier.upper()
         self.data_mode = self.data_mode.lower()

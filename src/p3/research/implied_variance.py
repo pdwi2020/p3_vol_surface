@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from p3.forward import SUCCESS_STATUSES
 from p3.implied_vol import black76_price, black76_vega, implied_volatility
 from p3.svi_calibration import SVI_PARAMETER_NAMES, svi_total_variance
 
@@ -153,7 +154,7 @@ def implied_variance_day(raw, forwards, fits, date):
                 continue
             match = forwards.loc[pd.to_datetime(forwards.expiration).eq(expiration)
                                  & forwards.underlier.eq(raw.underlier.iloc[0])] if not forwards.empty else forwards
-            if match.empty or match.iloc[0].forward_status not in ("parity", "previous_day"):
+            if match.empty or match.iloc[0].forward_status not in SUCCESS_STATUSES:
                 observed, strip = {"status": "missing_forward", "variance": None, "dte": dte}, None
             else:
                 fwd = match.iloc[0]

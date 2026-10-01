@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from p3.config import P3Config, load_config
-from p3.forward import estimate_forwards
+from p3.forward import SUCCESS_STATUSES, estimate_forwards
 from p3.implied_vol import filter_otm_quotes
 from p3.svi_calibration import black_scholes_price, svi_total_variance
 
@@ -126,7 +126,7 @@ def normalise_option_panel(raw_df: pd.DataFrame, config: P3Config, *, source: st
     cleaned.attrs["forward_diagnostics"] = forwards.to_dict("records")
     cleaned.attrs["quote_diagnostics"] = {
         "input_rows": len(raw_df), "canonical_rows": len(quotes), "kept_rows": len(cleaned),
-        "forward_fit_failures": int((~forwards["forward_status"].isin(["parity", "previous_day"])).sum()),
+        "forward_fit_failures": int((~forwards["forward_status"].isin(SUCCESS_STATUSES)).sum()),
     }
     return cleaned
 

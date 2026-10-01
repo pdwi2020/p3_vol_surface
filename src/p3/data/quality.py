@@ -9,16 +9,16 @@ import pyarrow as pa
 
 from p3.data.storage import DailyParquet, write_days, write_frame
 from p3.data_loader import REQUIRED_OPTION_COLUMNS, prepare_option_quotes
-from p3.forward import estimate_forwards
+from p3.forward import SUCCESS_STATUSES, estimate_forwards
 from p3.implied_vol import filter_otm_quotes
 
 KEYS = ["date", "expiration", "strike", "option_type"]
 
 
-def clean_day(raw, previous, config, *, source):
+def clean_day(raw, previous, config, *, source, curve=None):
     current = prepare_option_quotes(raw, config, source=source)
     frames = [current] if previous is None else [previous, current]
-    forwards = estimate_forwards(pd.concat(frames, ignore_index=True),
+    forwards = estimate_forwards(pd.concat(frames, ignore_index=True), curve=curve,
                                  max_relative_spread=config.quote_filters.max_relative_spread)
     for name in ("date", "expiration"):
         forwards[name] = pd.to_datetime(forwards[name])
@@ -30,7 +30,8 @@ def clean_day(raw, previous, config, *, source):
     return cleaned[REQUIRED_OPTION_COLUMNS].reset_index(drop=True), current, forwards
 
 
-def build_quality_cache(reader: DailyParquet, year: int, destination: Path, config, *, source: str) -> dict:
+def build_quality_cache(reader: DailyParquet, year: int, destination: Path, config, *, source: str,
+                        curve=None) -> dict:
     dates = [date for date in reader.dates if date.year == year]
     counts, status, spot_sources = Counter(), Counter(), Counter()
     diagnostics = []
@@ -43,7 +44,7 @@ def build_quality_cache(reader: DailyParquet, year: int, destination: Path, conf
         nonlocal previous
         for date in dates:
             raw = reader.read(date)
-            cleaned, current, forwards = clean_day(raw, previous, config, source=source)
+            cleaned, current, forwards = clean_day(raw, previous, config, source=source, curve=curve)
             previous = current
             in_scope = (forwards.expiration - forwards.date).dt.days.between(
                 config.quote_filters.min_dte, config.quote_filters.max_dte)
@@ -64,7 +65,7 @@ def build_quality_cache(reader: DailyParquet, year: int, destination: Path, conf
     write_days(days(), destination, schema=schema)
     write_frame(pd.concat(diagnostics, ignore_index=True), destination.with_name(destination.stem + "_forwards.parquet"))
     return {**dict(counts), "forward_status_counts": dict(status),
-            "forward_fit_failures": sum(n for name, n in status.items() if name not in ("parity", "previous_day")),
+            "forward_fit_failures": sum(n for name, n in status.items() if name not in SUCCESS_STATUSES),
             "spot_reference_days": dict(spot_sources), "year": year,
             "first_date": str(dates[0].date()), "last_date": str(dates[-1].date())}
 

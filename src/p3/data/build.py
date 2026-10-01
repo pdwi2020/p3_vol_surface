@@ -15,6 +15,7 @@ from p3.data.kaggle_iv import build_kaggle_cache
 from p3.data.minute_bars import build_minute_cache
 from p3.data.optionsdx import build_optionsdx_cache
 from p3.data.quality import build_quality_cache, crosscheck
+from p3.data.rates import ZeroCurve, load_zero_curve
 from p3.data.storage import DailyParquet, atomic_path, write_json
 from p3.data.vix import build_vix_cache
 
@@ -67,6 +68,18 @@ def build(config, *, years=range(2019, 2025), stage="all"):
         minute_output, [real / "spy_1min_2008_2021_cleaned.csv"],
         lambda: build_minute_cache(real / "spy_1min_2008_2021_cleaned.csv", minute_output)[1],
         modules=common + [module_root / "minute_bars.py"])
+    rates_file = config.paths.rates_file
+    if not rates_file.exists():
+        raise FileNotFoundError(
+            f"Missing Treasury curve input: {rates_file}. Set P3_RATES_FILE or see docs/data_layer.md.")
+    zero_curve = load_zero_curve(rates_file)
+    curve = ZeroCurve(zero_curve)
+    report["sources"]["treasury_curve"] = {
+        "rows": int(len(zero_curve)), "dates": int(len(zero_curve)),
+        "pillars_years": [float(column) for column in zero_curve.columns],
+        "first_date": str(zero_curve.index.min().date()),
+        "last_date": str(zero_curve.index.max().date()),
+        "missing_observations": int(zero_curve.isna().to_numpy().sum())}
     vix_output = cache / "vix" / "daily.parquet"
     report["sources"]["vix"] = checkpoint(
         vix_output, [real / "VIXCLS.parquet"], lambda: build_vix_cache(real / "VIXCLS.parquet", vix_output),
@@ -106,10 +119,14 @@ def build(config, *, years=range(2019, 2025), stage="all"):
         for year in sorted({date.year for date in reader.dates}):
             destination = cache / "filtered" / name / f"{year}.parquet"
             report["quality"][f"{name}_{year}"] = checkpoint(
-                destination, inputs, lambda r=reader, y=year, d=destination, s=name: build_quality_cache(
-                    r, y, d, config, source=s), settings={"filters": config.quote_filters.model_dump(),
-                                                        "min_quotes": config.calibration.min_quotes_per_smile},
-                modules=common + [module_root / "quality.py"] + [module_root.parent / file for file in (
+                destination, inputs + [rates_file],
+                lambda r=reader, y=year, d=destination, s=name: build_quality_cache(
+                    r, y, d, config, source=s, curve=curve),
+                settings={"filters": config.quote_filters.model_dump(),
+                          "min_quotes": config.calibration.min_quotes_per_smile,
+                          "discount_source": "treasury_curve"},
+                modules=common + [module_root / "quality.py", module_root / "rates.py"]
+                + [module_root.parent / file for file in (
                     "data_loader.py", "forward.py", "implied_vol.py")],
                 companions=[destination.with_name(destination.stem + "_forwards.parquet")])
             filtered[name].append(destination)
