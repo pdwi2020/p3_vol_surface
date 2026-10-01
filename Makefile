@@ -1,6 +1,7 @@
 PYTHON ?= python3
 CONFIG ?= configs/p3_config.yaml
 ROUGH_OUTPUT ?= results/rough_vol
+ROUGH_RESEARCH_ARGS ?=
 HORSERACE_ARGS ?=
 DATA_ARGS ?=
 SURFACE_RESEARCH_ARGS ?=
@@ -55,7 +56,7 @@ horserace:
 	"$(PYTHON)" scripts/run_forecast_horserace.py $(HORSERACE_ARGS)
 
 rough:
-	"$(PYTHON)" -m p3.rough_vol_pipeline --config "$(CONFIG)" --output-dir "$(ROUGH_OUTPUT)"
+	"$(PYTHON)" -m p3.research.run_roughness --config "$(CONFIG)" $(ROUGH_RESEARCH_ARGS)
 
 vrp:
 	"$(PYTHON)" -m p3.research.run_vrp --config "$(CONFIG)" $(VRP_RESEARCH_ARGS)

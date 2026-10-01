@@ -20,7 +20,7 @@ def test_research_dependencies_are_available(tmp_path):
     pd.testing.assert_frame_equal(table, pd.read_parquet(output))
 
 
-@pytest.mark.parametrize("module", ["p3.pipeline", "p3.rough_vol_pipeline", "p3.research.run_vrp",
+@pytest.mark.parametrize("module", ["p3.pipeline", "p3.research.run_roughness", "p3.research.run_vrp",
                                    "p3.research.run_forecasts"])
 def test_module_cli_help_is_offline(module, repo_root):
     result = subprocess.run([sys.executable, "-m", module, "--help"], cwd=repo_root,
