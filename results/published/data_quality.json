@@ -7,64 +7,62 @@
       "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2019-01-02",
-      "forward_fit_failures": 5226,
+      "forward_fit_failures": 0,
       "forward_status_counts": {
-        "invalid_fit": 5226,
-        "parity": 2273
+        "curve_parity": 7499
       },
       "input_rows": 1689059,
-      "kept_rows": 227509,
+      "kept_rows": 632612,
       "last_date": "2019-12-31",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "minute_rth_close": 251
       },
-      "usable_expiries": 2273,
+      "usable_expiries": 7498,
       "year": 2019
     },
     "kaggle_iv_2020": {
       "canonical_rows": 2305634,
       "dates": 252,
-      "days_below_five_usable_expiries": 22,
+      "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 9282,
       "first_date": "2020-01-02",
-      "forward_fit_failures": 4644,
+      "forward_fit_failures": 1,
       "forward_status_counts": {
+        "curve_parity": 7833,
         "insufficient_pairs": 1,
-        "invalid_fit": 4643,
-        "parity": 3193,
-        "previous_day": 1
+        "previous_day": 4
       },
       "input_rows": 2355398,
-      "kept_rows": 319662,
+      "kept_rows": 945691,
       "last_date": "2020-12-31",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "minute_rth_close": 252
       },
-      "usable_expiries": 3194,
+      "usable_expiries": 7837,
       "year": 2020
     },
     "kaggle_iv_2021": {
       "canonical_rows": 2509825,
       "dates": 252,
-      "days_below_five_usable_expiries": 14,
+      "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2021-01-04",
-      "forward_fit_failures": 4388,
+      "forward_fit_failures": 0,
       "forward_status_counts": {
-        "invalid_fit": 4388,
-        "parity": 3404
+        "curve_parity": 7791,
+        "previous_day": 1
       },
       "input_rows": 2555800,
-      "kept_rows": 333210,
+      "kept_rows": 1017572,
       "last_date": "2021-12-31",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "minute_rth_close": 86,
         "optionsdx_underlying_last": 166
       },
-      "usable_expiries": 3404,
+      "usable_expiries": 7792,
       "year": 2021
     },
     "kaggle_iv_2022": {
@@ -73,109 +71,110 @@
       "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2022-01-03",
-      "forward_fit_failures": 3617,
+      "forward_fit_failures": 1,
       "forward_status_counts": {
-        "invalid_fit": 3617,
-        "parity": 3389
+        "curve_parity": 6992,
+        "inconsistent_pairs": 1,
+        "previous_day": 13
       },
       "input_rows": 2252820,
-      "kept_rows": 359978,
+      "kept_rows": 813596,
       "last_date": "2022-12-30",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "optionsdx_underlying_last": 247,
         "short_expiry_forward_proxy": 4
       },
-      "usable_expiries": 3389,
+      "usable_expiries": 7005,
       "year": 2022
     },
     "kaggle_iv_2023": {
       "canonical_rows": 1466774,
       "dates": 250,
-      "days_below_five_usable_expiries": 178,
+      "days_below_five_usable_expiries": 55,
       "duplicate_quote_rows": 0,
       "first_date": "2023-01-03",
-      "forward_fit_failures": 4031,
+      "forward_fit_failures": 1,
       "forward_status_counts": {
-        "invalid_fit": 4031,
-        "parity": 882
+        "curve_parity": 4909,
+        "inconsistent_pairs": 1,
+        "previous_day": 3
       },
       "input_rows": 1943946,
-      "kept_rows": 64272,
+      "kept_rows": 487223,
       "last_date": "2023-12-29",
       "missing_spot_rows": 421716,
       "spot_reference_days": {
         "missing": 55,
         "short_expiry_forward_proxy": 195
       },
-      "usable_expiries": 882,
+      "usable_expiries": 4912,
       "year": 2023
     },
     "kaggle_iv_2024": {
       "canonical_rows": 1410554,
       "dates": 252,
-      "days_below_five_usable_expiries": 246,
+      "days_below_five_usable_expiries": 94,
       "duplicate_quote_rows": 0,
       "first_date": "2024-01-02",
-      "forward_fit_failures": 4199,
+      "forward_fit_failures": 1,
       "forward_status_counts": {
-        "insufficient_pairs": 1,
-        "invalid_fit": 4198,
-        "parity": 406
+        "curve_parity": 4604,
+        "insufficient_pairs": 1
       },
       "input_rows": 2292798,
-      "kept_rows": 48700,
+      "kept_rows": 559649,
       "last_date": "2024-12-31",
       "missing_spot_rows": 838112,
       "spot_reference_days": {
         "missing": 94,
         "short_expiry_forward_proxy": 158
       },
-      "usable_expiries": 406,
+      "usable_expiries": 4604,
       "year": 2024
     },
     "optionsdx_2020": {
       "canonical_rows": 2269385,
       "dates": 250,
-      "days_below_five_usable_expiries": 24,
+      "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2020-01-02",
-      "forward_fit_failures": 4858,
+      "forward_fit_failures": 11,
       "forward_status_counts": {
+        "curve_parity": 7738,
+        "inconsistent_pairs": 10,
         "insufficient_pairs": 1,
-        "invalid_fit": 4857,
-        "parity": 2919,
-        "previous_day": 1
+        "previous_day": 29
       },
       "input_rows": 2328802,
-      "kept_rows": 290199,
+      "kept_rows": 925092,
       "last_date": "2020-12-31",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "optionsdx_underlying_last": 250
       },
-      "usable_expiries": 2920,
+      "usable_expiries": 7767,
       "year": 2020
     },
     "optionsdx_2021": {
       "canonical_rows": 2510777,
       "dates": 252,
-      "days_below_five_usable_expiries": 15,
+      "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2021-01-04",
-      "forward_fit_failures": 4733,
+      "forward_fit_failures": 0,
       "forward_status_counts": {
-        "invalid_fit": 4733,
-        "parity": 3059
+        "curve_parity": 7781,
+        "previous_day": 11
       },
       "input_rows": 2555396,
-      "kept_rows": 307132,
+      "kept_rows": 1012548,
       "last_date": "2021-12-31",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "optionsdx_underlying_last": 252
       },
-      "usable_expiries": 3059,
+      "usable_expiries": 7792,
       "year": 2021
     },
     "optionsdx_2022": {
@@ -184,19 +183,20 @@
       "days_below_five_usable_expiries": 0,
       "duplicate_quote_rows": 0,
       "first_date": "2022-01-03",
-      "forward_fit_failures": 3817,
+      "forward_fit_failures": 1,
       "forward_status_counts": {
-        "invalid_fit": 3817,
-        "parity": 3313
+        "curve_parity": 7108,
+        "inconsistent_pairs": 1,
+        "previous_day": 21
       },
       "input_rows": 2293960,
-      "kept_rows": 349104,
+      "kept_rows": 834332,
       "last_date": "2022-12-30",
       "missing_spot_rows": 0,
       "spot_reference_days": {
         "optionsdx_underlying_last": 256
       },
-      "usable_expiries": 3313,
+      "usable_expiries": 7129,
       "year": 2022
     }
   },
@@ -288,6 +288,21 @@
       "input_rows": 3589079,
       "last_date": "2022-12-30",
       "rows": 7178158
+    },
+    "treasury_curve": {
+      "dates": 4080,
+      "first_date": "2010-01-04",
+      "last_date": "2026-04-24",
+      "missing_observations": 0,
+      "pillars_years": [
+        0.08333333333333333,
+        0.25,
+        0.5,
+        1.0,
+        2.0,
+        5.0
+      ],
+      "rows": 4080
     },
     "vix": {
       "dates": 4260,
