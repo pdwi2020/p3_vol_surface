@@ -81,12 +81,26 @@ def test_mcs_uses_longest_segment_and_earliest_tie():
     losses = synthetic_losses(200)
     losses.iloc[60:70, 0] = np.nan
     losses.iloc[130:, 0] = np.nan
-    result = model_confidence_set(losses, 5, reps=100)
+    result = model_confidence_set(losses, 5, reps=100, contiguous=True)
     assert result["status"] == "ok"
+    assert result["sample"] == "contiguous_segment"
     assert result["n_common"] == 120 and result["n"] == 60 and result["excluded_origins"] == 60
     assert result["first_origin"] == losses.index[0].isoformat()
     assert result["last_origin"] == losses.index[59].isoformat()
     assert result["block_size"] == 8
+
+
+def test_mcs_keeps_every_common_origin_by_default():
+    """One missing origin must not cost the sample on either side of it."""
+    losses = synthetic_losses(200)
+    losses.iloc[60:70, 0] = np.nan
+    losses.iloc[130:, 0] = np.nan
+    result = model_confidence_set(losses, 5, reps=100)
+    assert result["status"] == "ok"
+    assert result["sample"] == "common_origins"
+    assert result["n_common"] == 120 and result["n"] == 120 and result["excluded_origins"] == 0
+    assert result["first_origin"] == losses.index[0].isoformat()
+    assert result["last_origin"] == losses.index[129].isoformat()
 
 
 def test_mcs_duplicate_mapping_and_seed_reproducibility():

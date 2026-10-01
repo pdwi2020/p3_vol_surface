@@ -113,8 +113,18 @@ def _longest_segment(mask: np.ndarray) -> slice:
     return slice(int(starts[best]), int(ends[best]))
 
 
-def model_confidence_set(losses: pd.DataFrame, horizon: int, *, reps: int = 1000, seed: int = 1729) -> dict:
-    """10% range-statistic MCS on the longest contiguous common segment."""
+def model_confidence_set(losses: pd.DataFrame, horizon: int, *, reps: int = 1000, seed: int = 1729,
+                         contiguous: bool = False) -> dict:
+    """10% range-statistic MCS on the common origins.
+
+    ``contiguous`` restricts the sample to the longest unbroken run of common
+    origins, which is what a stationary bootstrap strictly assumes. That
+    restriction is expensive: a single missing origin splits the sample, and on
+    the registered panel it discarded 2010 to 2013 entirely. The default drops
+    only the non-common rows and keeps the rest in order, mispairing adjacent
+    observations across the few remaining gaps rather than deleting a regime.
+    Both are reported.
+    """
     _validate_horizon(horizon)
     require_sessions(losses.index)
     if (
@@ -126,10 +136,11 @@ def model_confidence_set(losses: pd.DataFrame, horizon: int, *, reps: int = 1000
     if reps < 1:
         raise ValueError("reps must be positive.")
     common = np.isfinite(losses.to_numpy(dtype=float)).all(axis=1)
-    segment = losses.iloc[_longest_segment(common)]
+    segment = losses.iloc[_longest_segment(common)] if contiguous else losses.loc[common]
     n = len(segment)
     result = {
         "status": "insufficient_sample",
+        "sample": "contiguous_segment" if contiguous else "common_origins",
         "n_common": int(common.sum()),
         "n": n,
         "excluded_origins": int(common.sum()) - n,
@@ -217,4 +228,5 @@ def compare_models(actual: pd.Series, forecasts: pd.DataFrame, horizon: int, los
         "mean_loss": common_losses.mean().to_dict(),
         "pairwise": pair_table.to_dict(orient="records"),
         "mcs": model_confidence_set(common_losses, horizon),
+        "mcs_contiguous": model_confidence_set(common_losses, horizon, contiguous=True),
     }

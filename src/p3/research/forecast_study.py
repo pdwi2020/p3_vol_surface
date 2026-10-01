@@ -144,16 +144,19 @@ def forecast_summary(forecasts, comparisons):
                          "status": "ok" if report["n_common"] else "no_common_origins"})
         for pair in report["pairwise"]:
             rows.append({**common, "kind": "pairwise_dm", **pair})
-        mcs = report["mcs"]
-        inference_available = mcs["status"] in ("ok", "equal_losses")
-        for model in GROUPS[group]:
-            rows.append({**common, "kind": "mcs", "model": model, "status": mcs["status"],
-                         "n": mcs["n"], "excluded_origins": mcs["excluded_origins"],
-                         "segment_first_origin": mcs["first_origin"], "segment_last_origin": mcs["last_origin"],
-                         "block_size": mcs["block_size"], "bootstrap_reps": mcs["reps"],
-                         "bootstrap_seed": mcs["seed"], "mcs_size": mcs["size"],
-                         "mcs_method": mcs["method"], "bootstrap": mcs["bootstrap"],
-                         "pvalue": mcs["pvalues"][model],
-                         "included": model in mcs["included"] if inference_available else None})
+        for kind in ("mcs", "mcs_contiguous"):
+            mcs = report[kind]
+            inference_available = mcs["status"] in ("ok", "equal_losses")
+            for model in GROUPS[group]:
+                rows.append({**common, "kind": kind, "model": model, "status": mcs["status"],
+                             "mcs_sample": mcs["sample"],
+                             "n": mcs["n"], "excluded_origins": mcs["excluded_origins"],
+                             "segment_first_origin": mcs["first_origin"],
+                             "segment_last_origin": mcs["last_origin"],
+                             "block_size": mcs["block_size"], "bootstrap_reps": mcs["reps"],
+                             "bootstrap_seed": mcs["seed"], "mcs_size": mcs["size"],
+                             "mcs_method": mcs["method"], "bootstrap": mcs["bootstrap"],
+                             "pvalue": mcs["pvalues"][model],
+                             "included": model in mcs["included"] if inference_available else None})
     result = pd.DataFrame(rows)
     return result.reindex(columns=sorted(result.columns))

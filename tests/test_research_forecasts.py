@@ -9,7 +9,16 @@ import pytest
 from p3.forecast_horserace import garch_h_step
 from p3.garch import GARCH11
 from p3.research.alignment import align_daily, future_mean, require_sessions, session_returns, xnys_sessions
-from p3.research.forecasts import FORECAST_FLOOR, garch_forecasts, har_features, regression_forecasts
+from p3.research.forecasts import (
+    FORECAST_FLOOR,
+    MONTHLY_MIN_PERIODS,
+    MONTHLY_WINDOW,
+    WEEKLY_MIN_PERIODS,
+    WEEKLY_WINDOW,
+    garch_forecasts,
+    har_features,
+    regression_forecasts,
+)
 
 
 @pytest.fixture
@@ -94,7 +103,9 @@ def test_session_returns_do_not_bridge_a_missing_close():
 def test_harq_and_implied_variance_features_have_registered_units(synthetic_daily):
     data = synthetic_daily
     features = har_features(data.rv, "HARQ", rq=data.rq)
-    assert features.iloc[:21].rv_monthly.isna().all()
+    first_monthly = MONTHLY_MIN_PERIODS - 1
+    assert features.iloc[:first_monthly].rv_monthly.isna().all()
+    assert features.iloc[first_monthly].rv_monthly == pytest.approx(data.rv.iloc[:MONTHLY_MIN_PERIODS].mean())
     row = features.iloc[30]
     assert row.rv_daily == data.rv.iloc[30]
     assert row.rv_weekly == pytest.approx(data.rv.iloc[26:31].mean())
@@ -102,11 +113,25 @@ def test_harq_and_implied_variance_features_have_registered_units(synthetic_dail
     assert row.rq_interaction == pytest.approx(data.rv.iloc[30] * np.sqrt(data.rq.iloc[30]))
     assert har_features(data.rv, "HAR+VIX", vix=data.vix).iloc[30, -1] == pytest.approx(data.rv.iloc[30])
     assert har_features(data.rv, "HAR+SPY-IV30", spy_iv30=data.spy_iv30).iloc[30, -1] == data.rv.iloc[30]
+    # A bounded number of missing sessions no longer voids a whole lag average.
     rv = data.rv.copy()
     rv.iloc[25] = np.nan
     broken = har_features(rv)
-    assert broken.iloc[25:47].rv_monthly.isna().all()
-    assert pd.notna(broken.iloc[47].rv_monthly)
+    assert np.isnan(broken.iloc[25].rv_daily)
+    assert broken.iloc[25:47].rv_monthly.notna().all()
+    assert broken.iloc[25:30].rv_weekly.notna().all()
+    tolerated = MONTHLY_WINDOW - MONTHLY_MIN_PERIODS
+    missing = data.rv.copy()
+    missing.iloc[30 : 30 + tolerated] = np.nan
+    assert har_features(missing).iloc[30 + MONTHLY_WINDOW - 1].rv_monthly == pytest.approx(
+        missing.iloc[30 : 30 + MONTHLY_WINDOW].mean())
+    missing.iloc[30 + tolerated] = np.nan
+    assert np.isnan(har_features(missing).iloc[30 + MONTHLY_WINDOW - 1].rv_monthly)
+    sparse = data.rv.copy()
+    sparse.iloc[40 : 40 + (WEEKLY_WINDOW - WEEKLY_MIN_PERIODS)] = np.nan
+    assert pd.notna(har_features(sparse).iloc[40 + WEEKLY_WINDOW - 1].rv_weekly)
+    sparse.iloc[40 + (WEEKLY_WINDOW - WEEKLY_MIN_PERIODS)] = np.nan
+    assert np.isnan(har_features(sparse).iloc[40 + WEEKLY_WINDOW - 1].rv_weekly)
 
 
 def test_predictors_reject_mismatched_dates_and_invalid_observations(synthetic_daily):
@@ -133,7 +158,7 @@ def test_future_changes_cannot_change_current_forecast(synthetic_daily, horizon,
     assert baseline.actual != changed.actual
     assert baseline.last_label_session == origin[0]
     assert baseline.last_training_origin == data.index[400 - horizon]
-    assert baseline.training_n == 400 - horizon - 21 + 1
+    assert baseline.training_n == 400 - horizon - (MONTHLY_MIN_PERIODS - 1) + 1
 
 
 def test_ols_matches_direct_training_fit(synthetic_daily):
@@ -143,8 +168,9 @@ def test_ols_matches_direct_training_fit(synthetic_daily):
         data.rv, horizon, "HARQ", rq=data.rq, origins=data.index[position : position + 1]
     ).iloc[0]
     features = har_features(data.rv, "HARQ", rq=data.rq)
-    x = features.iloc[21 : position - horizon + 1].to_numpy()
-    y = future_mean(data.rv, horizon).iloc[21 : position - horizon + 1].to_numpy()
+    start = MONTHLY_MIN_PERIODS - 1
+    x = features.iloc[start : position - horizon + 1].to_numpy()
+    y = future_mean(data.rv, horizon).iloc[start : position - horizon + 1].to_numpy()
     design = np.column_stack([np.ones(len(x)), x])
     coefficients = np.linalg.lstsq(design, y, rcond=None)[0]
     expected = np.r_[1.0, features.iloc[position].to_numpy()] @ coefficients

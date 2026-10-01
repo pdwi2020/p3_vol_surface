@@ -10,6 +10,10 @@ from p3.research.alignment import finite_values, future_mean, require_sessions
 
 MODELS = ("HAR-RV", "HARQ", "HAR+VIX", "HAR+SPY-IV30")
 FORECAST_FLOOR = 1e-12
+# A single incomplete minute session would otherwise void every lag average
+# containing it, costing 22 consecutive origins for one missing day.
+WEEKLY_WINDOW, WEEKLY_MIN_PERIODS = 5, 4
+MONTHLY_WINDOW, MONTHLY_MIN_PERIODS = 22, 20
 
 
 def har_features(
@@ -25,9 +29,11 @@ def har_features(
     if model not in MODELS:
         raise ValueError(f"Unknown regression model: {model}")
     values = finite_values(rv, nonnegative=True)
-    result = pd.DataFrame(
-        {"rv_daily": values, "rv_weekly": values.rolling(5).mean(), "rv_monthly": values.rolling(22).mean()}
-    )
+    result = pd.DataFrame({
+        "rv_daily": values,
+        "rv_weekly": values.rolling(WEEKLY_WINDOW, min_periods=WEEKLY_MIN_PERIODS).mean(),
+        "rv_monthly": values.rolling(MONTHLY_WINDOW, min_periods=MONTHLY_MIN_PERIODS).mean(),
+    })
     extra = {"HARQ": rq, "HAR+VIX": vix, "HAR+SPY-IV30": spy_iv30}.get(model)
     if model != "HAR-RV":
         if extra is None or not extra.index.equals(rv.index):
