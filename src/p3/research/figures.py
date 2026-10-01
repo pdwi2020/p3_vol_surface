@@ -68,16 +68,26 @@ def render_figures(config):
     forecasts = tables[TABLES[4]]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     common = forecasts.loc[forecasts.kind.eq("common_loss") & forecasts.group.eq("primary_four_model")]
-    for axis, loss in zip(axes, ("mse", "qlike"), strict=True):
-        for model, part in common.loc[common.loss.eq(loss)].groupby("model", sort=True):
-            axis.plot(part.horizon, part.mean_loss, marker="o", label=model)
+    colours = {model: f"C{index}" for index, model in enumerate(sorted(common.model.unique()))}
+    # MSE is read off the preregistered primary rule; QLIKE shows both rules,
+    # because under the 1e-12 floor a handful of origins set its level.
+    for axis, loss, variants in zip(axes, ("mse", "qlike"),
+                                    (("floored",), ("floored", "filtered")), strict=True):
+        for variant, style in zip(variants, ("-", "--"), strict=False):
+            selected = common.loc[common.loss.eq(loss) & common.forecast_variant.eq(variant)]
+            for model, part in selected.groupby("model", sort=True):
+                part = part.sort_values("horizon")
+                axis.plot(part.horizon, part.mean_loss, marker="o", linestyle=style, color=colours[model],
+                          label=model if variant == "floored" else None)
         axis.set(title=f"Common-date {loss.upper()}", xlabel="Horizon (sessions)", ylabel="Mean loss",
                  xticks=[1, 5, 22])
         if loss == "mse":
             axis.set_yscale("log")
+            axis.text(.02, .02, "preregistered 1e-12 floor", transform=axis.transAxes, fontsize=8)
         else:
             axis.set_yscale("symlog", linthresh=20)
-            axis.text(.02, .02, "symlog scale; forecast floor = 1e-12", transform=axis.transAxes, fontsize=8)
+            axis.text(.02, .02, "symlog scale; solid 1e-12 floor, dashed insanity filter",
+                      transform=axis.transAxes, fontsize=8)
         axis.legend(frameon=False, fontsize=8)
     _save(fig, output / FIGURES[2])
 
