@@ -277,6 +277,99 @@ bootstrap determinism, and synthetic fractional-Brownian roughness recovery.
 Use declared numerical tolerances; do not change them in response to real
 research outcomes. Interpretation remains for the later write-up.
 
+### 2026-10-01: exogenous discount factor and a one-parameter forward
+
+Study A's parity rule above estimates the discount factor and the forward
+jointly from the slope and intercept of C-P against K, and rejects the fit
+unless 0.9 < DF <= 1.001. SPY options are American. The early-exercise
+premium on the in-the-money leg grows with the strike, which steepens the
+fitted slope and biases the estimated discount factor upward. The bound then
+rejects the result. This is a design error, not an implementation one, and it
+is measured rather than asserted.
+
+| Quantity | Before | After |
+| --- | --- | --- |
+| Discount factor | fitted slope of C-P on K | `exp(-r(T)*T)` from a FRED Treasury curve |
+| Free parameters per expiry | 2 (DF and F) | 1 (F) |
+| Forward estimator | least squares over +/-10% of spot | `F = K* + (C-P)/DF` at `argmin abs(C-P)` |
+| Acceptance | `0.9 < DF <= 1.001` and `abs(log(F/S)) < 0.1` | per-strike forward spread <= 0.5% of spot and `abs(log(F/S)) < 0.1` |
+| Previous-day fallback trigger | `insufficient_pairs` only | any unsuccessful status |
+| 2019 in-scope expiries accepted | 2,273 of 7,499 | 7,499 of 7,499 |
+| 2019 accepted slices, 91-180 DTE | 0 | 795 |
+
+Take the discount factor from DGS1MO, DGS3MO, DGS6MO, DGS1, DGS2 and DGS5,
+converted to continuously compounded rates as `2*log(1 + y/2)`, interpolated
+linearly in maturity on that rate and held flat outside the pillars. A date
+without an observation reuses the most recent earlier curve for at most four
+calendar days and is never interpolated from a later date. Treating a par
+yield as a zero rate is an accepted approximation of a few basis points.
+
+Estimate the forward alone, by the Cboe VIX rule already cited below:
+`F = K* + (C-P)/DF` at the strike minimizing `abs(C-P)`, where the
+early-exercise premium is smallest. Report the mean of `K + (C-P)/DF` over
+the five paired strikes nearest `K*` as a cross-check, and use the largest
+deviation among those per-strike estimates as the acceptance test, since one
+free parameter cannot absorb a slope bias.
+
+Do not filter on the implied dividend yield `q = r - log(F/S)/T`. At short
+maturity the `1/T` factor turns the gap between the option snapshot time and
+the spot reference time into tens of percent of implied yield: on 2019-01-09
+the estimate runs 0.31% at 7-30 DTE against 1.73% beyond a year, with the
+forward itself unaffected because it never uses the spot. Publish `q` as a
+diagnostic and validate on maturities beyond six months only. Also publish
+the two-parameter discount factor beside the curve value so the
+early-exercise bias stays a reported quantity.
+
+### 2026-10-01: bounded missing-session tolerance in lag averages and the confidence set
+
+Section E above requires full rolling windows and the longest contiguous
+common segment for the Model Confidence Set. One source session,
+2013-12-23, carries 352 of 390 minute bars and is not a recognized half day,
+so its realized variance is missing. Under the original rules that single
+day voided 22 consecutive origins of weekly and monthly predictors and split
+the confidence-set sample, which then began at 2014-01-27 and discarded 2010
+to 2013 entirely.
+
+| Quantity | Before | After |
+| --- | --- | --- |
+| Weekly lag average | 5 of 5 sessions required | 4 of 5 required |
+| Monthly lag average | 22 of 22 sessions required | 20 of 22 required |
+| Confidence-set sample | longest contiguous common segment | every common origin |
+| First MCS origin, h=1 | 2014-01-27 | the panel start |
+| MCS origins used, h=1 | 1,832 of 2,579 common | every common origin |
+
+Neither change uses future information. Keep the strict target rule: a
+horizon-h label still requires every session in its window, because that is
+the quantity under study. Continue to compute and publish the contiguous
+segment result as the strict-assumption sensitivity, since a stationary
+bootstrap assumes contiguity; the default accepts mispairing across the few
+remaining gaps rather than deleting a market regime.
+
+### 2026-10-01: insanity filter as a secondary forecast specification
+
+Section E fixes a 1e-12 daily-variance floor and forbids fitted-value
+winsorization. Unconstrained HARQ and HAR+VIX regressions fit a negative
+variance at some origins, so the floored forecast sits about eight orders of
+magnitude below the actual and contributes roughly 1e8 to QLIKE. Fifteen
+origins at h=1 then determine mean QLIKE, the significant QLIKE comparisons
+and the h=1 confidence set. The counts were reported; the inference was not
+usable.
+
+| Quantity | Primary, unchanged | Secondary, added |
+| --- | --- | --- |
+| Out-of-range forecast | floored at 1e-12 | replaced by the training-sample label mean |
+| Range test | none | training-sample label minimum and maximum |
+| Reported in | every loss, DM test and MCS | every loss, DM test and MCS |
+
+Bollerslev, Patton and Quaedvlieg (2016), already cited below for HARQ, use
+an insanity filter for this. Add it as a clearly labelled secondary
+specification: a forecast outside the range of the labels its own fit
+trained on is replaced by that training sample's mean. It uses no label
+beyond its origin, and GARCH cannot fit a negative variance so its two
+columns agree by construction. The preregistered floored specification
+remains primary and every table carries both under a `forecast_variant`
+column.
+
 ## Method references
 
 - [Cboe VIX methodology](https://cdn.cboe.com/resources/vix/VIX_Methodology.pdf):

@@ -2,6 +2,8 @@
 
 `make data` reads local files only. Set `P3_LAKE_DIR` to the directory of
 annual JSON files and `P3_CACHE_DIR` to a separate directory on a data drive.
+`P3_DATA_DIR` holds the bundled inputs, including the Treasury curve described
+below; `P3_RATES_FILE` overrides that one path.
 The input directories must not overlap the cache. No download or synthetic
 substitution occurs. `DATA_ARGS='--stage ingest'` builds only ingestion caches.
 
@@ -42,10 +44,39 @@ fits. It is not suitable for underlying returns, nor does it establish the
 true spot. Missing references are left missing; nothing is carried forward
 or filled from future dates. American exercise and dividends remain caveats.
 
+## Discount factors and forwards
+
+Discount factors come from a Treasury curve, not from the option quotes.
+`real/treasury_curve.parquet` holds FRED constant-maturity yields DGS1MO,
+DGS3MO, DGS6MO, DGS1, DGS2 and DGS5 in percent, one row per date. They are
+converted to continuously compounded rates as `2*log(1 + y/2)`, interpolated
+linearly in maturity on that rate and held flat outside the pillars. A date
+without an observation reuses the most recent earlier curve for at most four
+calendar days; it is never carried further and never interpolated from a later
+date. Treating a par yield as a zero rate leaves a few basis points of curve
+error, two orders of magnitude below the bias this avoids.
+
+Only the forward is fitted, by the Cboe rule `F = K* + (C-P)/DF` at the strike
+minimizing `abs(C-P)`. Estimating the discount factor jointly from the slope
+of `C-P` against `K` does not work on American options: the early-exercise
+premium on the in-the-money leg grows with the strike, steepening the slope
+and biasing the estimate upward, past one for most maturities under 200 DTE.
+The two-parameter estimate is retained per expiry as `discount_factor_parity`
+so that bias stays visible.
+
+A fit is accepted when at least five paired strikes lie within 10% of the spot
+reference, the largest deviation among per-strike `K + (C-P)/DF` estimates over
+the five strikes nearest `K*` is at most 0.5% of spot, and
+`abs(log(F/S)) < 0.1`. The implied dividend yield `q = r - log(F/S)/T` is
+recorded but never filtered on: at short maturity the `1/T` factor turns the
+gap between the option snapshot time and the spot reference time into tens of
+percent, with the forward itself unaffected because it never uses the spot.
+Only maturities beyond six months carry a meaningful `q`.
+
 Quality caches apply the existing OTM, spread, DTE, price-bound and vega
-filters, recomputing IV from prices and each source's own parity estimates.
-The previous-observed-day fallback is preserved across annual boundaries;
-fallbacks cannot seed another fallback. A usable expiry has at least the
+filters, recomputing IV from prices and each source's own forward estimates.
+The previous-observed-day fallback is preserved across annual boundaries and
+triggers on any unsuccessful status; fallbacks cannot seed another fallback. A usable expiry has at least the
 configured minimum number of distinct strikes after filtering (default seven).
 Reported forward failures count eligible maturities only (default 7–730 DTE).
 Counts distinguish raw rows, canonical rows, duplicates, kept quotes, missing
