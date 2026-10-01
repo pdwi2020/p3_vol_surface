@@ -28,6 +28,9 @@ PILLARS: dict[str, float] = {
     "DGS5": 5.0,
 }
 MAX_AGE_DAYS = 4
+# Recorded in the filtered-cache manifest and asserted by the research stages,
+# so the two sides cannot drift apart silently.
+DISCOUNT_SOURCE = "treasury_curve"
 
 
 def load_zero_curve(path, *, pillars: dict[str, float] | None = None) -> pd.DataFrame:

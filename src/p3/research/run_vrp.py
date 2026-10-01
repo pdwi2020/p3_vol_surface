@@ -44,7 +44,9 @@ def _expected_implied_years(config):
     root = Path(__file__).parent
     code = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
             for name in ("implied_variance.py", "run_implied_variance.py")}
-    return {str(year): {"schema": 1, "surface_key": _digest(_input_key(cache, year, dependencies)),
+    return {str(year): {"schema": 1,
+                       "surface_key": _digest(_input_key(cache, year, dependencies,
+                                                         config.rates_file())),
                        "forwards": verified_forwards(cache, year)[1], "study_code": code,
                        "settings": {"target_dte": 30, "min_dte": 7, "max_dte": 60,
                                     "max_added_points": 2000, "threads": 1}}

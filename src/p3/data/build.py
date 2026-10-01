@@ -15,7 +15,7 @@ from p3.data.kaggle_iv import build_kaggle_cache
 from p3.data.minute_bars import build_minute_cache
 from p3.data.optionsdx import build_optionsdx_cache
 from p3.data.quality import build_quality_cache, crosscheck
-from p3.data.rates import ZeroCurve, load_zero_curve
+from p3.data.rates import DISCOUNT_SOURCE, ZeroCurve, load_zero_curve
 from p3.data.storage import DailyParquet, atomic_path, write_json
 from p3.data.vix import build_vix_cache
 
@@ -68,7 +68,7 @@ def build(config, *, years=range(2019, 2025), stage="all"):
         minute_output, [real / "spy_1min_2008_2021_cleaned.csv"],
         lambda: build_minute_cache(real / "spy_1min_2008_2021_cleaned.csv", minute_output)[1],
         modules=common + [module_root / "minute_bars.py"])
-    rates_file = config.paths.rates_file
+    rates_file = config.rates_file()
     if not rates_file.exists():
         raise FileNotFoundError(
             f"Missing Treasury curve input: {rates_file}. Set P3_RATES_FILE or see docs/data_layer.md.")
@@ -124,7 +124,7 @@ def build(config, *, years=range(2019, 2025), stage="all"):
                     r, y, d, config, source=s, curve=curve),
                 settings={"filters": config.quote_filters.model_dump(),
                           "min_quotes": config.calibration.min_quotes_per_smile,
-                          "discount_source": "treasury_curve"},
+                          "discount_source": DISCOUNT_SOURCE},
                 modules=common + [module_root / "quality.py", module_root / "rates.py"]
                 + [module_root.parent / file for file in (
                     "data_loader.py", "forward.py", "implied_vol.py")],

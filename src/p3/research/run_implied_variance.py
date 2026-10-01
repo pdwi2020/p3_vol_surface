@@ -83,7 +83,8 @@ def run_implied_variance_study(config, *, start="2019-01-01", end="2024-12-31", 
         study_code = {name: hashlib.sha256((root / "research" / name).read_bytes()).hexdigest()
                       for name in ("implied_variance.py", "run_implied_variance.py")}
         years = sorted(set(selected.year))
-        surface_keys = {year: _input_key(cache, year, dependencies) for year in years}
+        surface_keys = {year: _input_key(cache, year, dependencies, config.rates_file())
+                        for year in years}
         keys, forward_frames = {}, []
         for year in years:
             path, record = verified_forwards(cache, year)

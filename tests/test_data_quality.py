@@ -10,6 +10,7 @@ from test_historical_data import synthetic_minutes
 from p3.data.build import build, checkpoint, validate_paths
 from p3.data.quality import build_quality_cache, clean_day, compare_day
 from p3.data.quotes import normalize_quotes
+from p3.data.rates import PILLARS
 from p3.data.storage import DailyParquet, write_days
 
 
@@ -98,6 +99,8 @@ def test_synthetic_historical_build_end_to_end(tmp_path, base_config, synthetic_
     base_config.paths.lake_dir.mkdir()
     synthetic_minutes().to_csv(real / "spy_1min_2008_2021_cleaned.csv", index=False)
     pd.DataFrame({"date": ["2020-01-02"], "value": [20.0]}).to_parquet(real / "VIXCLS.parquet")
+    pd.DataFrame({"date": pd.to_datetime(["2020-01-02"]),
+                  **{name: 4.0 for name in PILLARS}}).to_parquet(real / "treasury_curve.parquet")
     chain = synthetic_chain(date="2020-01-02", expiry="2020-06-30")
     wide = chain.loc[chain.option_type.eq("call"), ["date", "expiration", "strike", "spot", "bid", "ask", "vendor_iv"]]
     wide = wide.rename(columns={"date": "QUOTE_DATE", "expiration": "EXPIRE_DATE", "strike": "STRIKE",

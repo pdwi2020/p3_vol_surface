@@ -17,6 +17,7 @@ from threadpoolctl import threadpool_limits
 
 from p3.config import load_config
 from p3.data.build import fingerprint
+from p3.data.rates import DISCOUNT_SOURCE
 from p3.data.storage import DailyParquet, atomic_path, write_frame, write_json
 from p3.research.alignment import xnys_sessions
 from p3.research.surface_pca import surface_pca_study
@@ -87,7 +88,7 @@ def _dependencies() -> dict:
     }
 
 
-def _input_key(cache: Path, year: int, dependencies: dict) -> dict:
+def _input_key(cache: Path, year: int, dependencies: dict, rates_file: Path) -> dict:
     filtered = cache / "filtered" / "kaggle_iv" / f"{year}.parquet"
     canonical = cache / "kaggle_iv" / f"{year}.parquet"
     manifest = filtered.with_suffix(".manifest.json")
@@ -95,17 +96,21 @@ def _input_key(cache: Path, year: int, dependencies: dict) -> dict:
     expected = {
         "filters": {"max_relative_spread": 0.5, "min_dte": 7, "max_dte": 730, "vega_floor": 1e-6},
         "min_quotes": 7,
+        "discount_source": DISCOUNT_SOURCE,
     }
     if saved["output"] != fingerprint(filtered) or saved["key"]["settings"] != expected:
         raise ValueError("Filtered cache is stale or uses unregistered quote settings.")
     root = Path(__file__).parents[1]
-    source_modules = ("data/storage.py", "data/quality.py", "data_loader.py", "forward.py", "implied_vol.py")
+    source_modules = ("data/storage.py", "data/quality.py", "data/rates.py", "data_loader.py",
+                      "forward.py", "implied_vol.py")
     current_code = {Path(name).name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in source_modules}
     if saved["key"]["code"] != current_code:
         raise ValueError("Filtered cache code fingerprint is stale; rebuild the data layer.")
-    canonical_fingerprints = saved["key"]["inputs"]
-    for record in canonical_fingerprints:
-        source = cache / "kaggle_iv" / record["name"]
+    recorded = {record["name"]: record for record in saved["key"]["inputs"]}
+    if canonical.name not in recorded or rates_file.name not in recorded:
+        raise ValueError("Filtered cache does not record its option and rate inputs; rebuild the data layer.")
+    for name, record in recorded.items():
+        source = rates_file if name == rates_file.name else cache / "kaggle_iv" / name
         if fingerprint(source) != record:
             raise ValueError("Filtered cache source fingerprint is stale; rebuild the data layer.")
     return _numeric_json(
@@ -165,7 +170,7 @@ def run_surface_study(config, *, start="2019-01-01", end="2024-12-31", limit=Non
         started = time.monotonic()
         dependencies = _dependencies()
         years = sorted(set(selected.year))
-        keys = {year: _input_key(cache, year, dependencies) for year in years}
+        keys = {year: _input_key(cache, year, dependencies, config.rates_file()) for year in years}
         reader = DailyParquet([cache / "filtered" / "kaggle_iv" / f"{year}.parquet" for year in years])
         canonical = DailyParquet([cache / "kaggle_iv" / f"{year}.parquet" for year in years])
         source_dates = set(canonical.dates)

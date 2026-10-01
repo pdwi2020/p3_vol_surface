@@ -41,7 +41,7 @@ def _study_dependencies():
 
 def _select_historical_smile(config):
     cache = config.paths.cache_dir
-    key = _input_key(cache, 2019, _dependencies())
+    key = _input_key(cache, 2019, _dependencies(), config.rates_file())
     reader = DailyParquet([cache / "filtered" / "kaggle_iv" / "2019.parquet"])
     for date in xnys_sessions("2019-01-01", "2019-12-31"):
         report, checksum = verified_surface_day(cache, key, date)

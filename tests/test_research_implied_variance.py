@@ -9,6 +9,7 @@ import pytest
 
 from p3.data.build import checkpoint
 from p3.data.quality import build_quality_cache
+from p3.data.rates import DISCOUNT_SOURCE, PILLARS, ZeroCurve, load_zero_curve
 from p3.data.storage import DailyParquet, write_days, write_frame, write_json
 from p3.data.vix import build_vix_cache
 from p3.implied_vol import black76_price
@@ -206,11 +207,20 @@ def synthetic_implied_cache(base_config, synthetic_chain, tmp_path):
                                  for dte in (21, 42)], ignore_index=True))
     write_days(panels, raw_path)
     root = Path(__file__).parents[1] / "src" / "p3"
+    # The synthetic chains carry a zero rate, so a flat zero curve reproduces
+    # their discount factor of one exactly.
+    rates_file = config.rates_file()
+    write_frame(pd.DataFrame({"date": pd.to_datetime(["2019-01-02", "2019-01-04"]),
+                              **{name: 0.0 for name in PILLARS}}), rates_file)
+    curve = ZeroCurve(load_zero_curve(rates_file))
     filtered = config.paths.cache_dir / "filtered" / "kaggle_iv" / "2019.parquet"
-    modules = ("data/storage.py", "data/quality.py", "data_loader.py", "forward.py", "implied_vol.py")
-    checkpoint(filtered, [raw_path],
-               lambda: build_quality_cache(DailyParquet([raw_path]), 2019, filtered, config, source="synthetic"),
-               settings={"filters": config.quote_filters.model_dump(), "min_quotes": 7},
+    modules = ("data/storage.py", "data/quality.py", "data/rates.py", "data_loader.py",
+               "forward.py", "implied_vol.py")
+    checkpoint(filtered, [raw_path, rates_file],
+               lambda: build_quality_cache(DailyParquet([raw_path]), 2019, filtered, config,
+                                           source="synthetic", curve=curve),
+               settings={"filters": config.quote_filters.model_dump(), "min_quotes": 7,
+                         "discount_source": DISCOUNT_SOURCE},
                modules=[root / name for name in modules], companions=[filtered.with_name("2019_forwards.parquet")])
     vix_input = config.paths.data_dir / "real" / "VIXCLS.parquet"
     write_frame(pd.DataFrame({"date": pd.to_datetime(["2019-01-02", "2019-01-03", "2019-01-04"]),
@@ -248,7 +258,7 @@ def test_synthetic_runner_resumes_and_keeps_missing_sessions(synthetic_implied_c
 
 def test_synthetic_surface_checkpoint_rejects_corruption_and_missing(synthetic_implied_cache):
     cache = synthetic_implied_cache.paths.cache_dir
-    key = _input_key(cache, 2019, _dependencies())
+    key = _input_key(cache, 2019, _dependencies(), synthetic_implied_cache.rates_file())
     date = pd.Timestamp("2019-01-02")
     saved, _ = verified_surface_day(cache, key, date)
     assert saved["date"] == "2019-01-02"

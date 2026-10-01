@@ -10,7 +10,8 @@ import pandas as pd
 import pytest
 
 from p3.data.build import fingerprint
-from p3.data.storage import write_days, write_json
+from p3.data.rates import DISCOUNT_SOURCE, PILLARS
+from p3.data.storage import write_days, write_frame, write_json
 from p3.research.alignment import xnys_sessions
 from p3.research.run_surfaces import _day_checkpoint, run_surface_study
 from p3.research.surface_pca import fit_grid_pca, surface_pca_study
@@ -249,13 +250,19 @@ def _synthetic_caches(config, panels):
     filtered = cache / "filtered" / "kaggle_iv" / "2019.parquet"
     write_days(panels, raw)
     write_days(panels, filtered)
+    rates_file = config.rates_file()
+    rates_file.parent.mkdir(parents=True, exist_ok=True)
+    write_frame(pd.DataFrame({"date": pd.to_datetime(["2019-01-02"]),
+                              **{name: 0.0 for name in PILLARS}}), rates_file)
     root = Path(__file__).parents[1] / "src" / "p3"
-    modules = ("data/storage.py", "data/quality.py", "data_loader.py", "forward.py", "implied_vol.py")
+    modules = ("data/storage.py", "data/quality.py", "data/rates.py", "data_loader.py",
+               "forward.py", "implied_vol.py")
     saved = {
         "output": fingerprint(filtered),
         "key": {
-            "inputs": [fingerprint(raw)],
-            "settings": {"filters": config.quote_filters.model_dump(), "min_quotes": 7},
+            "inputs": [fingerprint(raw), fingerprint(rates_file)],
+            "settings": {"filters": config.quote_filters.model_dump(), "min_quotes": 7,
+                         "discount_source": DISCOUNT_SOURCE},
             "code": {Path(name).name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in modules},
         },
     }
